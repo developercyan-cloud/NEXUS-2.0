@@ -156,7 +156,7 @@ export default function App(){
   if(user&&token){
     const currentStage=stages.find(s=>s.number===activeStage);
     const currentRecord=application?.steps.find(s=>s.number===activeStage);
-    const isEditable=activeStage!==null&&editableStages.includes(activeStage)&&!["approved","completed","externally_verified"].includes(currentRecord?.status||"");
+    const isEditable=activeStage!==null&&editableStages.includes(activeStage)&&!["pending","external_pending","approved","completed","externally_verified"].includes(currentRecord?.status||"");
     return <main className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="/"><span className="brand-mark">N</span><span>NEXUS<span className="brand-version"> 2.0</span></span></a>
@@ -194,7 +194,6 @@ export default function App(){
           <header className="stage-modal-header"><div><div className="eyebrow">ETAPA {String(activeStage).padStart(2,"0")} / 10</div><h2 id="stage-title">{currentStage?.title||"Detalle de etapa"}</h2></div><button className="modal-close" onClick={()=>setActiveStage(null)} aria-label="Cerrar">×</button></header>
           {isEditable?<>
             <p className="modal-intro">Completa los datos solicitados. Puedes guardar un borrador y continuar después, o enviar la etapa para revisión.</p>
-            {currentRecord?.status==="pending"&&<div className="notice info">Esta etapa ya fue enviada. Puedes actualizarla mientras no haya sido aprobada.</div>}
             <form className="stage-form" onSubmit={e=>{e.preventDefault();void saveStage("submit");}}>
               {fields[activeStage].map(field=><label className={field.type==="checkbox"?"checkbox-field":""} key={field.key}>
                 {field.type==="checkbox"?<><input type="checkbox" checked={Boolean(formData[field.key])} onChange={e=>updateValue(field.key,e.target.checked)}/><span>{field.label}</span></>:
@@ -209,6 +208,8 @@ export default function App(){
             </form>
           </>:<div className="stage-readonly">
             <span className={"step-status status-"+(currentRecord?.status||"not_started")}>{statusLabels[currentRecord?.status||"not_started"]||"No iniciada"}</span>
+            {currentRecord?.status==="pending"&&<div className="notice info">Esta etapa fue enviada correctamente y está bloqueada para edición mientras el equipo de NEXUS realiza la revisión. Si se requieren cambios, el equipo revisor deberá solicitar correcciones.</div>}
+            {currentRecord?.status==="external_pending"&&<div className="notice info">Esta etapa está pendiente de una verificación externa y permanece bloqueada para edición.</div>}
             <p>{activeStage===1?("Cuenta registrada para "+user.first_name+" "+user.last_name+" ("+user.email+")."):(stageDescriptions[activeStage]||"Esta etapa es gestionada por el equipo revisor de NEXUS.")}</p>
             {activeStage===7&&<p>El resultado solo podrá registrarse cuando exista una respuesta verificable del proveedor autorizado. No ingreses información de acceso a cuentas externas ni códigos de verificación.</p>}
             {activeStage>=8&&<p>Los cambios de estado de esta etapa son responsabilidad del personal autorizado de NEXUS.</p>}
