@@ -39,9 +39,9 @@ def _file_type(data: bytes, filename: str) -> tuple[str, str]:
     detected = None
     if data.startswith(b"%PDF-"):
         detected = "pdf"
-    elif data.startswith(b"\\xff\\xd8\\xff"):
+    elif data.startswith(b"\xff\xd8\xff"):
         detected = "jpg"
-    elif data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    elif data.startswith(b"\x89PNG\r\n\x1a\n"):
         detected = "png"
     elif len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         detected = "webp"
