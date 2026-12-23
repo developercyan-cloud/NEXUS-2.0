@@ -175,7 +175,7 @@ def my_application(
                 "key": step.step_key,
                 "status": step.status,
                 "data": _step_data(step.notes),
-                "review_reason": review_reasons.get(step.step_number) if step.status in {"needs_correction", "rejected"} else None,
+                "review_reason": review_reasons.get(step.step_number) if step.status in {"needs_correction", "rejected", "in_progress"} else None,
                 "updated_at": step.updated_at.isoformat() if step.updated_at else None,
             }
             for step in steps
