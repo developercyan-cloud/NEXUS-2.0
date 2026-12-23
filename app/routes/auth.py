@@ -119,3 +119,41 @@ def login(payload: LoginInput, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserOutput)
 def me(current_user: User = Depends(get_current_user)):
     return user_output(current_user)
+
+
+
+@router.get("/application")
+def my_application(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return only the authenticated driver's own application and workflow steps."""
+    application = db.scalar(
+        select(Application)
+        .where(Application.user_id == current_user.id)
+        .order_by(Application.id.desc())
+    )
+    if application is None:
+        raise HTTPException(status_code=404, detail="No application found for this account.")
+
+    steps = db.scalars(
+        select(AccountStep)
+        .where(AccountStep.application_id == application.id)
+        .order_by(AccountStep.step_number)
+    ).all()
+
+    return {
+        "application_id": application.id,
+        "status": application.status,
+        "steps": [
+            {
+                "id": step.id,
+                "number": step.step_number,
+                "key": step.step_key,
+                "status": step.status,
+                "notes": step.notes,
+                "updated_at": step.updated_at.isoformat() if step.updated_at else None,
+            }
+            for step in steps
+        ],
+    }
