@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import AccountStep, Application, AuditLog, Consent, Document, User
@@ -212,6 +212,62 @@ class UserDeletion(BaseModel):
     reason: str = Field(min_length=5, max_length=2000)
 
 
+@router.get("/dashboard")
+def admin_dashboard(
+    _staff: User = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    """Aggregated operational metrics visible to moderators and superadmins."""
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    drivers = db.scalars(select(User).where(User.role == "driver")).all()
+    applications = db.scalars(select(Application).order_by(Application.updated_at.desc())).all()
+    documents_pending = db.scalar(
+        select(func.count(Document.id)).where(
+            Document.is_current.is_(True),
+            Document.review_status.in_({"pending", "in_review"}),
+        )
+    ) or 0
+    counts = {
+        "total_users": len(drivers),
+        "active_users": sum(1 for user in drivers if user.is_active),
+        "inactive_users": sum(1 for user in drivers if not user.is_active),
+        "new_users_today": sum(1 for user in drivers if user.created_at and user.created_at.date() == today),
+        "total_applications": len(applications),
+        "in_progress": sum(1 for app in applications if app.status == "in_progress"),
+        "in_review": sum(1 for app in applications if app.status == "in_review"),
+        "approved": sum(1 for app in applications if app.status == "approved"),
+        "rejected": sum(1 for app in applications if app.status == "rejected"),
+        "needs_correction": sum(1 for app in applications if app.status == "needs_correction"),
+        "pending_documents": int(documents_pending),
+    }
+    logs = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(8)).all()
+    recent_activity = []
+    for log in logs:
+        actor = db.get(User, log.actor_user_id) if log.actor_user_id else None
+        recent_activity.append({
+            "id": log.id,
+            "action": log.action,
+            "reason": log.reason,
+            "actor": f"{actor.first_name} {actor.last_name}" if actor else "Sistema",
+            "application_id": log.application_id,
+            "created_at": log.created_at.isoformat() if log.created_at else None,
+        })
+    alerts = []
+    for app in applications:
+        if app.status in {"needs_correction", "rejected", "in_review"}:
+            driver = db.get(User, app.user_id)
+            alerts.append({
+                "application_id": app.id,
+                "status": app.status,
+                "driver": f"{driver.first_name} {driver.last_name}" if driver else "Usuario",
+                "updated_at": app.updated_at.isoformat() if app.updated_at else None,
+            })
+        if len(alerts) >= 8:
+            break
+    return {"metrics": counts, "recent_activity": recent_activity, "alerts": alerts, "role": _staff.role}
+
+
 @router.get("/users")
 def list_driver_users(
     search: str | None = Query(default=None, max_length=160),
@@ -236,12 +292,31 @@ def list_driver_users(
             )
         ) if application else None
         account_data = parse_step_data(account_step.notes if account_step else None)
+        steps = db.scalars(
+            select(AccountStep).where(AccountStep.application_id == application.id)
+        ).all() if application else []
+        completed_steps = sum(1 for step in steps if step.status in {"approved", "completed", "externally_verified"})
+        next_step = next((step.step_number for step in sorted(steps, key=lambda item: item.step_number)
+                          if step.status not in {"approved", "completed", "externally_verified"}), 10 if len(steps) < 10 else None)
+        latest_step_activity = max((step.updated_at for step in steps if step.updated_at), default=None)
+        latest_audit_activity = db.scalar(
+            select(func.max(AuditLog.created_at)).where(AuditLog.application_id == application.id)
+        ) if application else None
+        activity_dates = [value for value in (
+            application.updated_at if application else None,
+            latest_step_activity,
+            latest_audit_activity,
+        ) if value]
+        last_activity = max(activity_dates) if activity_dates else target.created_at
         items.append({
             "id": target.id, "first_name": target.first_name, "last_name": target.last_name,
             "email": target.email, "phone": target.phone, "role": target.role,
             "is_active": target.is_active, "platform": account_data.get("platform"),
             "application_status": application.status if application else None,
             "created_at": target.created_at.isoformat() if target.created_at else None,
+            "current_step": next_step, "steps_completed": completed_steps,
+            "steps_total": 10, "progress_percent": round(completed_steps / 10 * 100),
+            "last_activity": last_activity.isoformat() if last_activity else None,
         })
     return {"items": items, "total": len(items), "role": actor.role}
 
