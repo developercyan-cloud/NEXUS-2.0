@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AccountStep, Application, AuditLog, Consent, Document, User
 from app.security import get_current_user, get_db
+from app.storage import quarantine_application_files, restore_quarantined_files, purge_quarantined_files
 
 router = APIRouter(prefix="/api/admin", tags=["administration"])
 
@@ -115,6 +116,8 @@ def get_application(
     item["documents"] = [{
         "id": d.id, "step_number": d.step_number, "document_type": d.document_type,
         "original_filename": d.original_filename, "review_status": d.review_status,
+        "content_type": d.content_type, "file_size": d.file_size, "review_reason": d.review_reason,
+        "is_current": d.is_current,
         "uploaded_at": d.uploaded_at.isoformat() if d.uploaded_at else None,
     } for d in documents]
     logs = db.scalars(
@@ -259,17 +262,22 @@ def delete_driver_user(
         raise HTTPException(status_code=422, detail="El motivo debe contener al menos 5 caracteres útiles.")
     applications = db.scalars(select(Application).where(Application.user_id == target.id)).all()
     application_ids = [application.id for application in applications]
+    quarantined = []
     if application_ids:
         stored_documents = db.scalars(
             select(Document).where(Document.application_id.in_(application_ids))
         ).all()
         if stored_documents:
-            raise HTTPException(
-                status_code=409,
-                detail="Este usuario tiene documentos asociados. Antes de eliminarlo debe habilitarse el borrado seguro de los archivos en el almacenamiento privado.",
-            )
+            try:
+                for application in applications:
+                    quarantined.append((application.id, quarantine_application_files(application.id)))
+            except RuntimeError as exc:
+                for app_id, folder in reversed(quarantined):
+                    restore_quarantined_files(app_id, folder)
+                raise HTTPException(status_code=503, detail=f"No se pudo acceder al almacenamiento privado: {exc}")
         db.execute(update(AuditLog).where(AuditLog.application_id.in_(application_ids)).values(application_id=None))
         for application in applications:
+            db.query(Document).filter(Document.application_id == application.id).delete(synchronize_session=False)
             db.query(AccountStep).filter(AccountStep.application_id == application.id).delete(synchronize_session=False)
             db.query(Consent).filter(Consent.application_id == application.id).delete(synchronize_session=False)
             db.delete(application)
@@ -281,5 +289,17 @@ def delete_driver_user(
         reason=f"Usuario #{target.id} eliminado. {payload.reason.strip()}",
     ))
     db.delete(target)
-    db.commit()
-    return {"user_id": user_id, "message": "Usuario y expediente eliminados. La acción quedó registrada en auditoría."}
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        for app_id, folder in reversed(quarantined):
+            restore_quarantined_files(app_id, folder)
+        raise
+    for _app_id, folder in quarantined:
+        try:
+            purge_quarantined_files(folder)
+        except OSError:
+            # The database deletion is final; an inaccessible quarantine remains private under /data.
+            pass
+    return {"user_id": user_id, "message": "Usuario, expediente y archivos privados eliminados. La acción quedó registrada en auditoría."}
