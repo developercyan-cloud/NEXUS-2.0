@@ -100,7 +100,7 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
             application_id=application.id,
             step_number=number,
             step_key=key,
-            status="pending" if number == 1 else "not_started",
+            status="completed" if number == 1 else "not_started",
         ))
 
     db.commit()
@@ -173,7 +173,7 @@ def my_application(
                 "id": step.id,
                 "number": step.step_number,
                 "key": step.step_key,
-                "status": step.status,
+                "status": ("completed" if step.step_number == 1 and step.status == "pending" else step.status),
                 "data": _step_data(step.notes),
                 "review_reason": review_reasons.get(step.step_number) if step.status in {"needs_correction", "rejected", "in_progress"} else None,
                 "updated_at": step.updated_at.isoformat() if step.updated_at else None,
