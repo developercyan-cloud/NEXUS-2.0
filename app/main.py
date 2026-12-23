@@ -5,6 +5,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from sqlalchemy import text
 from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, check_database, engine
@@ -20,6 +21,9 @@ async def lifespan(application: FastAPI):
     # Use Alembic migrations before evolving production schemas.
     if engine is not None:
         Base.metadata.create_all(bind=engine)
+        # Additive compatibility migration for existing Railway PostgreSQL databases.
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0"))
     yield
 
 
