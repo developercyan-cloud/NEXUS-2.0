@@ -152,6 +152,18 @@ def my_application(
         .where(AccountStep.application_id == application.id)
         .order_by(AccountStep.step_number)
     ).all()
+    audit_entries = db.scalars(
+        select(AuditLog).where(AuditLog.application_id == application.id)
+        .order_by(AuditLog.created_at.desc()).limit(200)
+    ).all()
+    review_reasons = {}
+    for entry in audit_entries:
+        for number in range(2, 11):
+            if entry.action in {
+                f"step_status_changed:{number}:needs_correction",
+                f"step_status_changed:{number}:rejected",
+            } and number not in review_reasons:
+                review_reasons[number] = entry.reason
 
     return {
         "application_id": application.id,
@@ -163,6 +175,7 @@ def my_application(
                 "key": step.step_key,
                 "status": step.status,
                 "data": _step_data(step.notes),
+                "review_reason": review_reasons.get(step.step_number) if step.status in {"needs_correction", "rejected"} else None,
                 "updated_at": step.updated_at.isoformat() if step.updated_at else None,
             }
             for step in steps
