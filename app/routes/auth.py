@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AccountStep, Application, User
+from app.models import AccountStep, Application, AuditLog, User
 from app.security import create_access_token, get_current_user, get_db, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
