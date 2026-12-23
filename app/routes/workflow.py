@@ -89,6 +89,12 @@ def update_my_step(
         raise HTTPException(status_code=422, detail="No se permite almacenar contraseñas, códigos OTP ni SSN.")
     step.notes = json.dumps(payload.data, ensure_ascii=False)
     step.status = "pending" if payload.action == "submit" else "in_progress"
+    if payload.action == "submit":
+        unresolved = db.scalars(select(AccountStep).where(
+            AccountStep.application_id == application.id,
+            AccountStep.status.in_({"needs_correction", "rejected"}),
+        )).all()
+        application.status = "needs_correction" if unresolved else "in_review"
     db.commit()
     db.refresh(step)
     return {
