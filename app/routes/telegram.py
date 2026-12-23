@@ -88,6 +88,12 @@ def mini_app_auth(payload: MiniAppAuthInput, db: Session = Depends(get_db)):
     }
 
 
+
+@router.get("/link/status")
+def link_status(current_user: User = Depends(get_current_user)):
+    return {"linked": current_user.telegram_user_id is not None}
+
+
 @router.post("/link")
 def create_link(
     current_user: User = Depends(get_current_user),
