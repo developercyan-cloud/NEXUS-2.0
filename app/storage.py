@@ -15,7 +15,10 @@ def _root() -> Path:
     if not os.path.ismount("/data"):
         raise RuntimeError("No se detecta el volumen persistente montado en /data.")
     root.mkdir(parents=True, exist_ok=True)
-    return root.resolve()
+    resolved = root.resolve()
+    if not str(resolved).startswith("/data/"):
+        raise RuntimeError("El directorio de documentos debe permanecer dentro de /data.")
+    return resolved
 
 
 def save_document(application_id: int, extension: str, content: bytes) -> str:
