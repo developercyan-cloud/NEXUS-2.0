@@ -142,7 +142,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
      <span className={"step-status "+(target.is_active?"status-approved":"status-rejected")}>{target.is_active?"Activo":"Bloqueado"}</span>
      <div className="managed-user-actions"><button className="secondary-button" disabled={busy} onClick={()=>void changeUserStatus(target)}>{target.is_active?"Bloquear cuenta":"Desbloquear cuenta"}</button><button className="danger-button" disabled={busy} onClick={()=>void deleteUser(target)}>Eliminar</button></div>
     </article>)}</div>}
-    <p className="admin-no-data">La eliminación se rechaza si existen documentos asociados hasta que esté disponible el borrado seguro de los archivos del almacenamiento privado.</p>
+    <p className="admin-no-data">Al eliminar un expediente, NEXUS retira primero sus archivos del área privada y luego elimina los registros asociados.</p>
    </section>}
    <p className="disclaimer">Los estados y decisiones de este panel son internos de NEXUS. No representan una aprobación, verificación ni activación oficial de Uber.</p>
    <footer className="workspace-footer"><span>NEXUS 2.0</span><span>Acceso administrativo protegido por rol</span></footer>
