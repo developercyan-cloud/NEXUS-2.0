@@ -215,9 +215,10 @@ class UserDeletion(BaseModel):
 @router.get("/users")
 def list_driver_users(
     search: str | None = Query(default=None, max_length=160),
-    actor: User = Depends(require_superadmin),
+    actor: User = Depends(require_staff),
     db: Session = Depends(get_db),
 ):
+    """Read-only driver directory for moderators and superadmins."""
     stmt = select(User).where(User.role == "driver").order_by(User.created_at.desc(), User.id.desc())
     users = db.scalars(stmt).all()
     needle = (search or "").strip().lower()
@@ -225,13 +226,24 @@ def list_driver_users(
     for target in users:
         if needle and needle not in f"{target.first_name} {target.last_name} {target.email}".lower() and needle not in str(target.id):
             continue
+        application = db.scalar(
+            select(Application).where(Application.user_id == target.id).order_by(Application.id.desc())
+        )
+        account_step = db.scalar(
+            select(AccountStep).where(
+                AccountStep.application_id == application.id,
+                AccountStep.step_number == 1,
+            )
+        ) if application else None
+        account_data = parse_step_data(account_step.notes if account_step else None)
         items.append({
             "id": target.id, "first_name": target.first_name, "last_name": target.last_name,
             "email": target.email, "phone": target.phone, "role": target.role,
-            "is_active": target.is_active,
+            "is_active": target.is_active, "platform": account_data.get("platform"),
+            "application_status": application.status if application else None,
             "created_at": target.created_at.isoformat() if target.created_at else None,
         })
-    return {"items": items, "total": len(items)}
+    return {"items": items, "total": len(items), "role": actor.role}
 
 
 @router.patch("/users/{user_id}/status")
