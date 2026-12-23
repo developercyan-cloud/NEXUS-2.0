@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AccountStep, Application, User
+from app.models import AccountStep, Application, Document, User
 from app.security import get_current_user, get_db
 
 router = APIRouter(prefix="/api/applications", tags=["application-workflow"])
@@ -82,6 +82,20 @@ def update_my_step(
     if step.status in {"pending", "external_pending", "approved", "completed", "externally_verified"}:
         raise HTTPException(status_code=409, detail="Esta etapa ya fue enviada o finalizada y está bloqueada. Solo podrá editarse si el equipo revisor solicita correcciones.")
     _validate_stage(step_number, payload.data, payload.action)
+    if payload.action == "submit" and step_number in {3, 5}:
+        required_documents = {3: {"driver_license"}, 5: {"vehicle_registration", "auto_insurance"}}[step_number]
+        uploaded_documents = set(db.scalars(select(Document.document_type).where(
+            Document.application_id == application.id,
+            Document.step_number == step_number,
+            Document.is_current.is_(True),
+            Document.review_status != "superseded",
+        )).all())
+        missing_documents = sorted(required_documents - uploaded_documents)
+        if missing_documents:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": "Carga los documentos requeridos antes de enviar esta etapa.", "missing_documents": missing_documents},
+            )
 
     # Persist only fields belonging to this stage; never accept credential or SSN fields.
     forbidden = {"password", "uber_password", "otp", "ssn", "social_security_number"}

@@ -4,8 +4,9 @@ type Props = { token:string; user:{first_name:string;last_name:string;email:stri
 type CaseRow = { application_id:number; status:string; updated_at:string|null; driver:{id:number;first_name:string;last_name:string;email:string;phone:string|null;is_active:boolean}|null; steps_total:number; steps_pending:number };
 type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };
 type ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;created_at:string|null};
-type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:{id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null}[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
-const labels:Record<string,string>={in_review:"En revisión administrativa",not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
+type DocumentRecord = {id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null;content_type:string|null;file_size:number|null;review_reason:string|null;is_current:boolean};
+type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:DocumentRecord[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
+const labels:Record<string,string>={superseded:"Versión sustituida",in_review:"En revisión administrativa",not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
 const statusOptions=[{value:"approved",label:"Aprobar"},{value:"needs_correction",label:"Solicitar corrección"},{value:"rejected",label:"Rechazar"},{value:"pending",label:"Devolver a revisión"}];
 async function api<T>(path:string,token:string,options:RequestInit={}):Promise<T>{
  const headers=new Headers(options.headers);headers.set("Accept","application/json");headers.set("Authorization","Bearer "+token);
@@ -20,6 +21,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
  const [search,setSearch]=useState("");const [filter,setFilter]=useState("all");const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [decision,setDecision]=useState<Record<number,string>>({});
  const [reasons,setReasons]=useState<Record<number,string>>({});const [message,setMessage]=useState("");
+ const [documentDecision,setDocumentDecision]=useState<Record<number,string>>({});const [documentReasons,setDocumentReasons]=useState<Record<number,string>>({});
  const [managedUsers,setManagedUsers]=useState<ManagedUser[]>([]);const [userSearch,setUserSearch]=useState("");const [usersLoading,setUsersLoading]=useState(false);
  const isSuperadmin=user.role==="superadmin";
  const load=useCallback(async()=>{
@@ -64,6 +66,26 @@ export default function AdminPanel({token,user,onLogout}:Props){
   }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar la decisión.");}
   finally{setBusy(false);}
  }
+ async function downloadDocument(doc:DocumentRecord){
+  setError("");
+  try{
+   const response=await fetch("/api/admin/documents/"+doc.id+"/file",{headers:{Authorization:"Bearer "+token}});
+   if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.detail||"No se pudo abrir el archivo.");}
+   const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");
+   a.href=url;a.download=doc.original_filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){setError(e instanceof Error?e.message:"No se pudo descargar el documento.");}
+ }
+ async function saveDocumentReview(doc:DocumentRecord){
+  if(!selected)return;
+  const status=documentDecision[doc.id]||"approved";const reason=(documentReasons[doc.id]||"").trim();
+  if((status==="rejected"||status==="needs_correction")&&reason.length<5){setError("Indica el motivo de rechazo o corrección del documento.");return;}
+  setBusy(true);setError("");setMessage("");
+  try{
+   await api("/api/admin/documents/"+doc.id+"/review",token,{method:"PATCH",body:JSON.stringify({status,reason})});
+   const fresh=await api<Detail>("/api/admin/applications/"+selected.application_id,token);setSelected(fresh);setMessage("La revisión documental quedó registrada en auditoría.");
+  }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar la revisión documental.");}
+  finally{setBusy(false);}
+ }
  return <main className="app-shell admin-shell">
   <aside className="sidebar">
    <a className="brand" href="/"><span className="brand-mark">N</span><span>NEXUS<span className="brand-version"> 2.0</span></span></a>
@@ -96,7 +118,15 @@ export default function AdminPanel({token,user,onLogout}:Props){
        </article>)}
       </div>
       <div className="admin-detail-section"><div className="admin-section-heading"><strong>Documentos registrados</strong><span>{selected.documents.length}</span></div>
-       {selected.documents.length===0?<p className="admin-no-data">No hay archivos cargados. La recepción de documentos requiere habilitar almacenamiento privado; esta vista no expone archivos ni enlaces públicos.</p>:selected.documents.map(doc=><div className="admin-document" key={doc.id}><span>▤</span><div><strong>{doc.document_type}</strong><small>{doc.original_filename} · Etapa {doc.step_number}</small></div><span className={"step-status status-"+doc.review_status}>{labels[doc.review_status]||doc.review_status}</span></div>)}
+       {selected.documents.length===0?<p className="admin-no-data">No hay archivos cargados en este expediente.</p>:selected.documents.map(doc=><div className="admin-document" key={doc.id}>
+        <span>▤</span><div><strong>{doc.document_type.replaceAll("_"," ")}</strong><small>{doc.original_filename} · Etapa {doc.step_number} · {doc.file_size?Math.ceil(doc.file_size/1024)+" KB":"Tamaño no disponible"}{!doc.is_current?" · Versión histórica":""}</small>{doc.review_reason&&<small className="document-reason">Observación: {doc.review_reason}</small>}</div>
+        <div className="document-actions"><span className={"step-status status-"+doc.review_status}>{labels[doc.review_status]||doc.review_status}</span><button className="secondary-button" onClick={()=>void downloadDocument(doc)}>Ver / descargar</button></div>
+        {isSuperadmin&&doc.is_current&&<div className="admin-document-review">
+         <select value={documentDecision[doc.id]||"approved"} onChange={e=>setDocumentDecision(v=>({...v,[doc.id]:e.target.value}))}><option value="approved">Aprobar documento</option><option value="needs_correction">Solicitar corrección</option><option value="rejected">Rechazar documento</option></select>
+         <textarea rows={1} value={documentReasons[doc.id]||""} onChange={e=>setDocumentReasons(v=>({...v,[doc.id]:e.target.value}))} placeholder="Motivo / observaciones (obligatorio al corregir o rechazar)"/>
+         <button className="submit-button" disabled={busy} onClick={()=>void saveDocumentReview(doc)}>Guardar revisión</button>
+        </div>}
+       </div>)}
       </div>
       <div className="admin-detail-section"><div className="admin-section-heading"><strong>Auditoría</strong><span>{selected.audit.length} eventos</span></div>
        {selected.audit.length===0?<p className="admin-no-data">Todavía no hay acciones administrativas registradas.</p>:selected.audit.map(log=><div className="audit-row" key={log.id}><span className="audit-dot"/><div><strong>{log.action.replaceAll("_"," ")}</strong><p>{log.reason||"Sin observaciones adicionales."}</p><small>Usuario #{log.actor_user_id??"sistema"} · {log.created_at?new Date(log.created_at).toLocaleString():"Fecha no disponible"}</small></div></div>)}
@@ -112,7 +142,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
      <span className={"step-status "+(target.is_active?"status-approved":"status-rejected")}>{target.is_active?"Activo":"Bloqueado"}</span>
      <div className="managed-user-actions"><button className="secondary-button" disabled={busy} onClick={()=>void changeUserStatus(target)}>{target.is_active?"Bloquear cuenta":"Desbloquear cuenta"}</button><button className="danger-button" disabled={busy} onClick={()=>void deleteUser(target)}>Eliminar</button></div>
     </article>)}</div>}
-    <p className="admin-no-data">La eliminación se rechaza si existen documentos asociados hasta que esté disponible el borrado seguro de los archivos del almacenamiento privado.</p>
+    <p className="admin-no-data">Al eliminar un expediente, NEXUS retira primero sus archivos del área privada y luego elimina los registros asociados.</p>
    </section>}
    <p className="disclaimer">Los estados y decisiones de este panel son internos de NEXUS. No representan una aprobación, verificación ni activación oficial de Uber.</p>
    <footer className="workspace-footer"><span>NEXUS 2.0</span><span>Acceso administrativo protegido por rol</span></footer>

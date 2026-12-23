@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import AdminPanel from "./AdminPanel";
+import DocumentManager from "./DocumentManager";
 
 type User = { id:number; email:string; first_name:string; last_name:string; phone:string|null; role:string; is_active:boolean };
 type StageDefinition = { number:number; key:string; title:string };
@@ -206,7 +207,7 @@ export default function App(){
                   {field.type==="select"?<select required={field.required} value={String(formData[field.key]??"")} onChange={e=>updateValue(field.key,e.target.value)}><option value="">Selecciona una opción</option>{field.options?.map(option=><option key={option}>{option}</option>)}</select>:
                   <input type={field.type||"text"} required={field.required} value={String(formData[field.key]??"")} onChange={e=>updateValue(field.key,e.target.value)} maxLength={field.key==="vin"?32:160}/>}</>}
               </label>)}
-              {activeStage===5&&<p className="form-footnote">En esta versión puedes registrar los datos y estados de tus documentos. La carga de archivos requiere conectar almacenamiento privado antes de recibir licencias, registros o pólizas.</p>}
+              
               {activeStage===6&&<p className="form-footnote">Tu autorización no significa que una verificación ya se haya ejecutado. Las verificaciones solo se realizarán mediante proveedores autorizados y conforme a los requisitos legales aplicables.</p>}
               {formError&&<div className="notice error">{formError}</div>}{formMessage&&<div className="notice success">{formMessage}</div>}
               <div className="stage-actions"><button type="button" className="secondary-button" disabled={saving} onClick={()=>void saveStage("draft")}>{saving?"Guardando…":"Guardar borrador"}</button><button type="submit" className="submit-button" disabled={saving}>{saving?"Enviando…":"Enviar para revisión"} <span>↗</span></button></div>
@@ -221,6 +222,7 @@ export default function App(){
             {activeStage>=8&&<p>Los cambios de estado de esta etapa son responsabilidad del personal autorizado de NEXUS.</p>}
             <button className="secondary-button" onClick={()=>setActiveStage(null)}>Volver al expediente</button>
           </div>}
+          {[2,3,5].includes(activeStage)&&<DocumentManager token={token} stepNumber={activeStage} editable={isEditable}/>}
         </section>
       </div>}
     </main>;
