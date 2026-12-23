@@ -133,7 +133,18 @@ export default function App(){
     sessionStorage.removeItem(TOKEN_KEY);setToken("");setUser(null);setApplication(null);
     setNotice("");setError("");setMode("login");setActiveStage(null);
   }
+  function isStageUnlocked(number:number){
+    if(number<=1)return true;
+    const previous=application?.steps.find(s=>s.number===number-1);
+    if(!previous)return false;
+    if(number===2)return ["pending","completed","approved"].includes(previous.status);
+    return ["approved","completed","externally_verified"].includes(previous.status);
+  }
   function openStage(number:number){
+    if(!isStageUnlocked(number)){
+      setNotice("Esta etapa se desbloqueará cuando el administrador apruebe la etapa anterior.");
+      return;
+    }
     const record=application?.steps.find(s=>s.number===number);
     const raw=record?.data||{};
     const normalized:Record<string,string|boolean>={};
@@ -175,7 +186,7 @@ export default function App(){
     }
     const currentStage=stages.find(s=>s.number===activeStage);
     const currentRecord=application?.steps.find(s=>s.number===activeStage);
-    const isEditable=activeStage!==null&&editableStages.includes(activeStage)&&!["pending","external_pending","approved","completed","externally_verified"].includes(currentRecord?.status||"");
+    const isEditable=activeStage!==null&&isStageUnlocked(activeStage)&&editableStages.includes(activeStage)&&!["pending","external_pending","approved","completed","externally_verified"].includes(currentRecord?.status||"");
     return <main className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="/"><span className="brand-mark">N</span><span>NEXUS<span className="brand-version"> 2.0</span></span></a>
@@ -196,12 +207,13 @@ export default function App(){
           <div className="steps-list">{stages.map(stage=>{
             const record=application?.steps.find(s=>s.number===stage.number);
             const status=record?.status||"not_started";
-            const done=["approved","completed","externally_verified"].includes(status);
-            const canEdit=editableStages.includes(stage.number)&&!done;
-            return <article className={"step-card step-card-clickable "+(canEdit?"step-available":"")} key={stage.number} onClick={()=>openStage(stage.number)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStage(stage.number);}}}>
+            const done=["approved","completed","externally_verified"].includes(status)||(stage.number===1&&status==="pending");
+            const unlocked=isStageUnlocked(stage.number);
+            const canEdit=unlocked&&editableStages.includes(stage.number)&&!done;
+            return <article className={"step-card "+(unlocked?"step-card-clickable":"step-card-locked")+" "+(canEdit?"step-available":"")} key={stage.number} onClick={unlocked?()=>openStage(stage.number):undefined} role={unlocked?"button":undefined} tabIndex={unlocked?0:-1} aria-disabled={!unlocked} onKeyDown={e=>{if(unlocked&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openStage(stage.number);}}}>
               <div className={"step-index "+(done?"done":"")}>{done?"✓":String(stage.number).padStart(2,"0")}</div>
               <div className="step-copy"><strong>{stage.title}</strong><small>Etapa {stage.number} · {stage.key.replaceAll("_"," ")}</small></div>
-              <span className={"step-status status-"+status}>{statusLabels[status]||status}</span><span className="step-chevron">›</span>
+              <span className={"step-status status-"+(stage.number===1&&status==="pending"?"completed":status)}>{stage.number===1&&status==="pending"?"Completada":statusLabels[status]||status}</span>{unlocked?<span className="step-chevron">›</span>:<span className="step-lock" aria-label="Etapa bloqueada">⌑</span>}
             </article>;
           })}</div>
           <p className="disclaimer">Los estados corresponden al seguimiento interno de NEXUS. No representan una aprobación ni activación oficial de Uber.</p>
@@ -215,7 +227,7 @@ export default function App(){
             {(currentRecord?.status==="needs_correction"||currentRecord?.status==="rejected")&&currentRecord.review_reason&&<div className="notice error"><strong>Observaciones del equipo revisor:</strong><br/>{currentRecord.review_reason}</div>}
             <p className="modal-intro">Completa los datos solicitados. Puedes guardar un borrador y continuar después, o enviar la etapa para revisión.</p>
             <form className="stage-form" onSubmit={e=>{e.preventDefault();void saveStage("submit");}}>
-              {activeStage===2&&<div className="generator-row"><button type="button" className="secondary-button" disabled={generating||saving} onClick={()=>void generatePersonalData()}>{generating?"Generando…":"Generar datos"}</button><span>Genera y guarda información ficticia para probar el formulario.</span></div>}
+              {activeStage===2&&<div className="generator-row"><button type="button" className="generator-button" disabled={generating||saving} onClick={()=>void generatePersonalData()}>{generating?"Obteniendo…":"✦ Obtener información"}</button></div>}
               {fields[activeStage].map(field=><label className={field.type==="checkbox"?"checkbox-field":""} key={field.key}>
                 {field.type==="checkbox"?<><input type="checkbox" checked={Boolean(formData[field.key])} onChange={e=>updateValue(field.key,e.target.checked)}/><span>{field.label}</span></>:
                 <>{field.label}{field.required&&<span className="required-mark"> *</span>}
