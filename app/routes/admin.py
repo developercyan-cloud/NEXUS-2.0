@@ -181,7 +181,7 @@ def decide_step(
         application.status = "rejected"
     elif payload.status == "approved":
         all_steps = db.scalars(select(AccountStep).where(AccountStep.application_id == application_id)).all()
-        if all(s.step_number == 1 or s.status in {"approved", "completed", "externally_verified"} for s in all_steps):
+        if all((s.step_number == 1 and s.status in {"pending", "approved", "completed"}) or s.status in {"approved", "completed", "externally_verified"} for s in all_steps):
             application.status = "approved"
         else:
             application.status = "in_review"
