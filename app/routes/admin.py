@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import AccountStep, Application, AuditLog, Consent, Document, User
 from app.security import get_current_user, get_db
 from app.storage import quarantine_application_files, restore_quarantined_files, purge_quarantined_files
+from app.workflow_access import require_previous_stage_approved
 
 router = APIRouter(prefix="/api/admin", tags=["administration"])
 
@@ -155,6 +156,9 @@ def decide_step(
     ))
     if step is None:
         raise HTTPException(status_code=404, detail="Etapa no encontrada.")
+    require_previous_stage_approved(db, application_id, step_number)
+    if payload.status == "approved" and 2 <= step_number <= 6 and step.status != "pending":
+        raise HTTPException(status_code=409, detail="Solo puedes aprobar una etapa que el conductor haya enviado para revisión.")
     if payload.status == "approved" and step_number in {3, 5}:
         required_documents = {3: {"driver_license"}, 5: {"vehicle_registration", "auto_insurance"}}[step_number]
         reviewed_documents = set(db.scalars(select(Document.document_type).where(
