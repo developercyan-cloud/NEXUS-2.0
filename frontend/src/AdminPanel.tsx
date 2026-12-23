@@ -107,15 +107,21 @@ export default function AdminPanel({token,user,onLogout}:Props){
      {!selected?<div className="admin-empty-detail"><span>↖</span><strong>Selecciona un expediente</strong><p>El detalle, las etapas y la auditoría aparecerán aquí.</p></div>:<>
       <div className="admin-detail-head"><div><div className="eyebrow">EXPEDIENTE #{selected.application_id}</div><h2>{selected.driver?.first_name} {selected.driver?.last_name}</h2><p>{selected.driver?.email}{selected.driver?.phone?" · "+selected.driver.phone:""}</p></div><span className={"step-status status-"+selected.status}>{labels[selected.status]||selected.status}</span></div>
       <div className="admin-detail-section"><div className="admin-section-heading"><strong>Etapas del proceso</strong><span>{selected.steps.length} etapas</span></div>
-       {selected.steps.map(step=><article className="admin-step" key={step.id}>
+       {selected.steps.map(step=>{
+         const previous=selected.steps.find(item=>item.number===step.number-1);
+         const unlocked=step.number===1||(step.number===2?!!previous&&["pending","completed","approved"].includes(previous.status):!!previous&&["approved","completed","externally_verified"].includes(previous.status));
+         const canReview=unlocked&&(step.number>=7||step.status==="pending");
+         return <article className={"admin-step "+(!unlocked?"admin-step-locked":"")} key={step.id}>
         <div className="admin-step-top"><div><span className="admin-step-number">{String(step.number).padStart(2,"0")}</span><strong>{step.title}</strong></div><span className={"step-status status-"+step.status}>{labels[step.status]||step.status}</span></div>
         {Object.keys(step.data||{}).length>0?<dl className="admin-data-grid">{Object.entries(step.data).map(([key,value])=><div key={key}><dt>{key.replaceAll("_"," ")}</dt><dd>{pretty(value)}</dd></div>)}</dl>:<p className="admin-no-data">Sin información registrada en esta etapa.</p>}
-        {isSuperadmin&&step.number>=2&&step.number<=10&&<div className="admin-decision">
+        {!unlocked&&<p className="admin-no-data">Bloqueada hasta que se apruebe la etapa anterior.</p>}
+        {isSuperadmin&&step.number>=2&&step.number<=10&&canReview&&<div className="admin-decision">
          <select value={decision[step.number]||"needs_correction"} onChange={e=>setDecision(v=>({...v,[step.number]:e.target.value}))}>{statusOptions.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
          <textarea value={reasons[step.number]||""} onChange={e=>setReasons(v=>({...v,[step.number]:e.target.value}))} placeholder="Motivo o instrucciones para el conductor (obligatorio al corregir o rechazar)…" rows={2}/>
          <button className="submit-button" disabled={busy} onClick={()=>void saveDecision(step.number)}>{busy?"Guardando…":"Registrar decisión"}</button>
         </div>}
-       </article>)}
+       </article>;
+       })}
       </div>
       <div className="admin-detail-section"><div className="admin-section-heading"><strong>Documentos registrados</strong><span>{selected.documents.length}</span></div>
        {selected.documents.length===0?<p className="admin-no-data">No hay archivos cargados en este expediente.</p>:selected.documents.map(doc=><div className="admin-document" key={doc.id}>
