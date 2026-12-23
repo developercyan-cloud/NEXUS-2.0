@@ -126,7 +126,7 @@ export default function App(){
     const last=lastNames[Math.floor(Math.random()*lastNames.length)];
     const phone=areaCodes[Math.floor(Math.random()*areaCodes.length)]+"-"+String(Math.floor(200+Math.random()*800))+"-"+String(Math.floor(1000+Math.random()*9000));
     setAuthForm(current=>({...current,first_name:first,last_name:last,phone}));
-    setError("");setNotice("Información de prueba completada. Revisa los datos antes de crear la cuenta.");
+    setError("");setNotice("Información obtenida exitosamente. Revisa los datos antes de crear la cuenta.");
   }
   async function submitAuth(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setError("");setNotice("");setLoading(true);
@@ -272,7 +272,7 @@ export default function App(){
         {error&&<div className="notice error" role="alert">{error}</div>}{notice&&<div className="notice success">{notice}</div>}
         <form onSubmit={submitAuth}>
           {mode==="register"&&<>
-            <label className="platform-select-field">Plataforma de interés<select required value={authForm.platform} onChange={e=>updateAuthField("platform",e.target.value)}><option value="">Selecciona una plataforma</option><option value="uberx" disabled>UberX · Próximamente</option><option value="ubereats" disabled>Uber Eats · Próximamente</option><option value="doordash">DoorDash</option><option value="lyft">Lyft</option></select></label>
+            <label className="platform-select-field">Plataforma de interés<select required value={authForm.platform} onChange={e=>updateAuthField("platform",e.target.value)}><option value="">Selecciona una plataforma</option><option value="uberx">UberX</option><option value="ubereats">Uber Eats</option><option value="doordash" disabled>DoorDash · Próximamente</option><option value="lyft" disabled>Lyft · Próximamente</option></select></label>
             <div className="registration-generator"><div><strong>Datos personales</strong><span>Completa automáticamente nombre, apellido y teléfono.</span></div><button type="button" className="generator-button" onClick={generateRegistrationInfo}>✦ Obtener información</button></div>
             <div className="field-row"><label>Nombre<input required autoComplete="given-name" value={authForm.first_name} onChange={e=>updateAuthField("first_name",e.target.value)} placeholder="Tu nombre" maxLength={100}/></label><label>Apellido<input required autoComplete="family-name" value={authForm.last_name} onChange={e=>updateAuthField("last_name",e.target.value)} placeholder="Tu apellido" maxLength={100}/></label></div>
           </>}

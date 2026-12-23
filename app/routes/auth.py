@@ -34,7 +34,7 @@ class RegisterInput(BaseModel):
     email: str = Field(min_length=5, max_length=320)
     phone: str | None = Field(default=None, max_length=40)
     password: str = Field(min_length=12, max_length=128)
-    platform: Literal["doordash", "lyft"] | None = None
+    platform: Literal["uberx", "ubereats"]
 
     @field_validator("email")
     @classmethod
