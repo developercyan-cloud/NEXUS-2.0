@@ -230,6 +230,7 @@ def change_driver_status(
     if target.is_active == payload.is_active:
         return {"user_id": target.id, "is_active": target.is_active, "message": "La cuenta ya tenía ese estado."}
     target.is_active = payload.is_active
+    target.token_version += 1
     action = "user_unblocked" if payload.is_active else "user_blocked"
     db.add(AuditLog(
         actor_user_id=actor.id,
