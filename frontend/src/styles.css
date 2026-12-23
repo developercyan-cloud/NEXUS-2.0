@@ -254,3 +254,16 @@ a{color:inherit;text-decoration:none}
 .generator-button:active{transform:translateY(0)}
 .generator-button:disabled{opacity:.58;cursor:wait;transform:none}
 @media(max-width:650px){.generator-row{grid-column:1}.generator-button{width:100%}}
+
+
+/* Registration form: separate generated profile details from account credentials */
+.registration-generator{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid rgba(126,139,255,.2);border-radius:11px;background:linear-gradient(120deg,rgba(72,91,190,.12),rgba(126,91,215,.08))}
+.registration-generator>div{display:grid;gap:4px}
+.registration-generator strong{font:600 12px 'DM Sans',sans-serif;color:#e8ebff}
+.registration-generator span{font:400 10px 'DM Sans',sans-serif;color:#8997b7;line-height:1.45}
+.registration-generator .generator-button{flex:0 0 auto;min-height:40px;padding:0 14px}
+.auth-card label.credential-field{position:relative;gap:9px;padding:13px 13px 14px;border:1px solid rgba(117,139,255,.48);border-radius:11px;background:linear-gradient(135deg,rgba(34,49,91,.78),rgba(24,31,63,.88));box-shadow:0 0 0 1px rgba(108,126,255,.08),0 9px 25px rgba(0,0,0,.14)}
+.auth-card label.credential-field>input{height:49px;border-color:rgba(144,158,255,.38);background:#0c142b;box-shadow:inset 0 1px 5px rgba(0,0,0,.22)}
+.auth-card label.credential-field>input:focus{border-color:#a1aaff;box-shadow:0 0 0 3px rgba(120,134,255,.18)}
+.credential-label{font:700 9px 'DM Sans',sans-serif;letter-spacing:.14em;color:#aeb8ff}
+@media(max-width:650px){.registration-generator{align-items:stretch;flex-direction:column}.registration-generator .generator-button{width:100%}}
