@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useState } from "react";
+
+type Props = { token:string; user:{first_name:string;last_name:string;email:string;role:string}; onLogout:()=>void };
+type CaseRow = { application_id:number; status:string; updated_at:string|null; driver:{id:number;first_name:string;last_name:string;email:string;phone:string|null;is_active:boolean}|null; steps_total:number; steps_pending:number };
+type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };
+type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:{id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null}[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
+const labels:Record<string,string>={not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
+const statusOptions=[{value:"approved",label:"Aprobar"},{value:"needs_correction",label:"Solicitar corrección"},{value:"rejected",label:"Rechazar"},{value:"pending",label:"Devolver a revisión"}];
+async function api<T>(path:string,token:string,options:RequestInit={}):Promise<T>{
+ const headers=new Headers(options.headers);headers.set("Accept","application/json");headers.set("Authorization","Bearer "+token);
+ if(options.body)headers.set("Content-Type","application/json");
+ const response=await fetch(path,{...options,headers});const data=await response.json().catch(()=>({}));
+ if(!response.ok){const d=data.detail;throw new Error(typeof d==="string"?d:(d?.message||"No fue posible completar la solicitud."));}
+ return data as T;
+}
+function pretty(value:unknown){if(value===true)return "Sí";if(value===false)return "No";if(value===null||value===undefined||value==="")return "—";return String(value).replaceAll("_"," ");}
+export default function AdminPanel({token,user,onLogout}:Props){
+ const [items,setItems]=useState<CaseRow[]>([]);const [selected,setSelected]=useState<Detail|null>(null);
+ const [search,setSearch]=useState("");const [filter,setFilter]=useState("all");const [loading,setLoading]=useState(true);
+ const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [decision,setDecision]=useState<Record<number,string>>({});
+ const [reasons,setReasons]=useState<Record<number,string>>({});const [message,setMessage]=useState("");
+ const isSuperadmin=user.role==="superadmin";
+ const load=useCallback(async()=>{
+  setLoading(true);setError("");
+  try{const q=new URLSearchParams();if(search.trim())q.set("search",search.trim());if(filter!=="all")q.set("status",filter);
+   const result=await api<{items:CaseRow[]}>("/api/admin/applications?"+q.toString(),token);setItems(result.items);
+  }catch(e){setError(e instanceof Error?e.message:"Error cargando expedientes.");}
+  finally{setLoading(false);}
+ },[token,search,filter]);
+ useEffect(()=>{void load();},[load]);
+ async function openCase(id:number){setError("");setMessage("");try{const result=await api<Detail>("/api/admin/applications/"+id,token);setSelected(result);}catch(e){setError(e instanceof Error?e.message:"No se pudo abrir el expediente.");}}
+ async function saveDecision(stepNumber:number){
+  if(!selected)return;const status=decision[stepNumber]||"needs_correction";const reason=(reasons[stepNumber]||"").trim();
+  if((status==="needs_correction"||status==="rejected")&&!reason){setError("Escribe el motivo antes de solicitar una corrección o rechazar.");return;}
+  setBusy(true);setError("");setMessage("");
+  try{await api("/api/admin/applications/"+selected.application_id+"/steps/"+stepNumber,token,{method:"PATCH",body:JSON.stringify({status,reason})});
+   const fresh=await api<Detail>("/api/admin/applications/"+selected.application_id,token);setSelected(fresh);setMessage("La decisión quedó registrada en la auditoría.");await load();
+  }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar la decisión.");}
+  finally{setBusy(false);}
+ }
+ return <main className="app-shell admin-shell">
+  <aside className="sidebar">
+   <a className="brand" href="/"><span className="brand-mark">N</span><span>NEXUS<span className="brand-version"> 2.0</span></span></a>
+   <div className="side-label">GESTIÓN ADMINISTRATIVA</div><div className="nav-item active"><span>▦</span> Revisión de expedientes</div>
+   <div className="sidebar-bottom"><div className="mini-profile"><div className="avatar">{user.first_name.slice(0,1)}{user.last_name.slice(0,1)}</div><div><strong>{user.first_name} {user.last_name}</strong><small>{isSuperadmin?"Superadministrador":"Moderador · Solo lectura"}</small></div></div><button className="logout" onClick={onLogout}>Cerrar sesión <span>↗</span></button></div>
+  </aside>
+  <section className="workspace admin-workspace">
+   <header className="workspace-top"><div><span className="breadcrumb">NEXUS / ADMINISTRACIÓN</span><h1>Revisión de expedientes</h1></div><span className="admin-role">{isSuperadmin?"SUPERADMIN":"MODERADOR · SOLO LECTURA"}</span></header>
+   <div className="admin-intro"><div><div className="eyebrow">CENTRO DE CONTROL</div><h2>Expedientes de conductores</h2><p>Consulta los datos enviados, el estado de cada etapa y el historial de decisiones internas.</p></div><div className="admin-count"><strong>{items.length}</strong><span>EXPEDIENTES</span></div></div>
+   <div className="admin-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por nombre, correo o ID…" onKeyDown={e=>{if(e.key==="Enter")void load();}}/><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todos los estados</option><option value="in_progress">En progreso</option><option value="in_review">En revisión</option><option value="needs_correction">Requiere corrección</option><option value="rejected">Rechazado</option><option value="approved">Aprobado</option></select><button className="secondary-button" onClick={()=>void load()}>Actualizar</button></div>
+   {error&&<div className="notice error">{error}</div>}{message&&<div className="notice success">{message}</div>}
+   <div className="admin-layout">
+    <section className="admin-case-list"><div className="admin-section-heading"><strong>Bandeja de expedientes</strong><span>{items.length} resultados</span></div>
+     {loading?<div className="empty-state">Cargando expedientes…</div>:items.length===0?<div className="empty-state">No se encontraron expedientes.</div>:items.map(item=><button key={item.application_id} className={"admin-case-row "+(selected?.application_id===item.application_id?"selected":"")} onClick={()=>void openCase(item.application_id)}>
+      <span className="case-avatar">{(item.driver?.first_name||"N").slice(0,1)}{(item.driver?.last_name||"").slice(0,1)}</span><span className="case-main"><strong>{item.driver?.first_name} {item.driver?.last_name}</strong><small>{item.driver?.email}</small><small>Expediente #{item.application_id} · {item.steps_pending} etapas por revisar</small></span><span className={"step-status status-"+item.status}>{labels[item.status]||item.status}</span>
+     </button>)}
+    </section>
+    <section className="admin-detail">
+     {!selected?<div className="admin-empty-detail"><span>↖</span><strong>Selecciona un expediente</strong><p>El detalle, las etapas y la auditoría aparecerán aquí.</p></div>:<>
+      <div className="admin-detail-head"><div><div className="eyebrow">EXPEDIENTE #{selected.application_id}</div><h2>{selected.driver?.first_name} {selected.driver?.last_name}</h2><p>{selected.driver?.email}{selected.driver?.phone?" · "+selected.driver.phone:""}</p></div><span className={"step-status status-"+selected.status}>{labels[selected.status]||selected.status}</span></div>
+      <div className="admin-detail-section"><div className="admin-section-heading"><strong>Etapas del proceso</strong><span>{selected.steps.length} etapas</span></div>
+       {selected.steps.map(step=><article className="admin-step" key={step.id}>
+        <div className="admin-step-top"><div><span className="admin-step-number">{String(step.number).padStart(2,"0")}</span><strong>{step.title}</strong></div><span className={"step-status status-"+step.status}>{labels[step.status]||step.status}</span></div>
+        {Object.keys(step.data||{}).length>0?<dl className="admin-data-grid">{Object.entries(step.data).map(([key,value])=><div key={key}><dt>{key.replaceAll("_"," ")}</dt><dd>{pretty(value)}</dd></div>)}</dl>:<p className="admin-no-data">Sin información registrada en esta etapa.</p>}
+        {isSuperadmin&&step.number>=2&&step.number<=10&&<div className="admin-decision">
+         <select value={decision[step.number]||"needs_correction"} onChange={e=>setDecision(v=>({...v,[step.number]:e.target.value}))}>{statusOptions.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
+         <textarea value={reasons[step.number]||""} onChange={e=>setReasons(v=>({...v,[step.number]:e.target.value}))} placeholder="Motivo o instrucciones para el conductor (obligatorio al corregir o rechazar)…" rows={2}/>
+         <button className="submit-button" disabled={busy} onClick={()=>void saveDecision(step.number)}>{busy?"Guardando…":"Registrar decisión"}</button>
+        </div>}
+       </article>)}
+      </div>
+      <div className="admin-detail-section"><div className="admin-section-heading"><strong>Documentos registrados</strong><span>{selected.documents.length}</span></div>
+       {selected.documents.length===0?<p className="admin-no-data">No hay archivos cargados. La recepción de documentos requiere habilitar almacenamiento privado; esta vista no expone archivos ni enlaces públicos.</p>:selected.documents.map(doc=><div className="admin-document" key={doc.id}><span>▤</span><div><strong>{doc.document_type}</strong><small>{doc.original_filename} · Etapa {doc.step_number}</small></div><span className={"step-status status-"+doc.review_status}>{labels[doc.review_status]||doc.review_status}</span></div>)}
+      </div>
+      <div className="admin-detail-section"><div className="admin-section-heading"><strong>Auditoría</strong><span>{selected.audit.length} eventos</span></div>
+       {selected.audit.length===0?<p className="admin-no-data">Todavía no hay acciones administrativas registradas.</p>:selected.audit.map(log=><div className="audit-row" key={log.id}><span className="audit-dot"/><div><strong>{log.action.replaceAll("_"," ")}</strong><p>{log.reason||"Sin observaciones adicionales."}</p><small>Usuario #{log.actor_user_id??"sistema"} · {log.created_at?new Date(log.created_at).toLocaleString():"Fecha no disponible"}</small></div></div>)}
+      </div>
+     </>}
+    </section>
+   </div>
+   <p className="disclaimer">Los estados y decisiones de este panel son internos de NEXUS. No representan una aprobación, verificación ni activación oficial de Uber.</p>
+   <footer className="workspace-footer"><span>NEXUS 2.0</span><span>Acceso administrativo protegido por rol</span></footer>
+  </section>
+ </main>;
+}
