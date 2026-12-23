@@ -35,18 +35,18 @@ def verify_password(password: str, encoded: str) -> bool:
     except (ValueError, TypeError):
         return False
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, token_version: int = 0) -> str:
     secret = os.getenv("SECRET_KEY", "")
     if len(secret) < 32:
         raise RuntimeError("SECRET_KEY must contain at least 32 characters.")
     now = int(time.time())
     header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
-    payload = _b64(json.dumps({"sub": str(user_id), "iat": now, "exp": now + 8 * 60 * 60}, separators=(",", ":")).encode())
+    payload = _b64(json.dumps({"sub": str(user_id), "ver": token_version, "iat": now, "exp": now + 8 * 60 * 60}, separators=(",", ":")).encode())
     signing_input = f"{header}.{payload}".encode("ascii")
     signature = _b64(hmac.new(secret.encode(), signing_input, hashlib.sha256).digest())
     return f"{header}.{payload}.{signature}"
 
-def decode_access_token(token: str) -> int:
+def decode_access_token(token: str) -> tuple[int, int]:
     secret = os.getenv("SECRET_KEY", "")
     if len(secret) < 32:
         raise HTTPException(status_code=503, detail="Authentication is not configured.")
@@ -59,7 +59,7 @@ def decode_access_token(token: str) -> int:
         data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
         if data.get("exp", 0) < int(time.time()):
             raise ValueError("Expired token")
-        return int(data["sub"])
+        return int(data["sub"]), int(data.get("ver", 0))
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=401, detail="Invalid or expired access token.")
 
@@ -78,8 +78,8 @@ def get_current_user(
 ) -> User:
     if credentials is None:
         raise HTTPException(status_code=401, detail="Authentication required.")
-    user_id = decode_access_token(credentials.credentials)
+    user_id, token_version = decode_access_token(credentials.credentials)
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.token_version != token_version:
         raise HTTPException(status_code=401, detail="Account unavailable.")
     return user
