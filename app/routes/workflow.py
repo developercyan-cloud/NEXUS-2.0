@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AccountStep, Application, Document, User
 from app.security import get_current_user, get_db
+from app.workflow_access import require_previous_stage_approved
 
 router = APIRouter(prefix="/api/applications", tags=["application-workflow"])
 
@@ -70,6 +71,7 @@ def generate_personal_data(
 ):
     """Generate and persist synthetic personal/address fields for the current NEXUS test workspace."""
     application = _get_application(db, current_user.id)
+    require_previous_stage_approved(db, application.id, 2)
     step = db.scalar(
         select(AccountStep).where(
             AccountStep.application_id == application.id,
@@ -140,6 +142,7 @@ def update_my_step(
     )
     if step is None:
         raise HTTPException(status_code=404, detail="No se encontró esta etapa.")
+    require_previous_stage_approved(db, application.id, step_number)
     if step.status in {"pending", "external_pending", "approved", "completed", "externally_verified"}:
         raise HTTPException(status_code=409, detail="Esta etapa ya fue enviada o finalizada y está bloqueada. Solo podrá editarse si el equipo revisor solicita correcciones.")
     _validate_stage(step_number, payload.data, payload.action)
