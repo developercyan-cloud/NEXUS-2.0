@@ -62,6 +62,8 @@ def user_output(user: User) -> UserOutput:
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterInput, db: Session = Depends(get_db)):
+    # Fail before writing any records if token signing is not configured.
+    create_access_token(0)
     existing = db.scalar(select(User).where(User.email == payload.email))
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
