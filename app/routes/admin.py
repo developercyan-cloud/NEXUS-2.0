@@ -225,6 +225,8 @@ def change_driver_status(
         raise HTTPException(status_code=404, detail="Usuario conductor no encontrado.")
     if target.id == actor.id:
         raise HTTPException(status_code=400, detail="No puedes modificar tu propia cuenta.")
+    if len(payload.reason.strip()) < 5:
+        raise HTTPException(status_code=422, detail="El motivo debe contener al menos 5 caracteres útiles.")
     if target.is_active == payload.is_active:
         return {"user_id": target.id, "is_active": target.is_active, "message": "La cuenta ya tenía ese estado."}
     target.is_active = payload.is_active
@@ -252,6 +254,8 @@ def delete_driver_user(
     target = db.get(User, user_id)
     if target is None or target.role != "driver":
         raise HTTPException(status_code=404, detail="Usuario conductor no encontrado.")
+    if len(payload.reason.strip()) < 5:
+        raise HTTPException(status_code=422, detail="El motivo debe contener al menos 5 caracteres útiles.")
     applications = db.scalars(select(Application).where(Application.user_id == target.id)).all()
     application_ids = [application.id for application in applications]
     if application_ids:
@@ -268,11 +272,12 @@ def delete_driver_user(
             db.query(AccountStep).filter(AccountStep.application_id == application.id).delete(synchronize_session=False)
             db.query(Consent).filter(Consent.application_id == application.id).delete(synchronize_session=False)
             db.delete(application)
+    db.execute(update(AuditLog).where(AuditLog.actor_user_id == target.id).values(actor_user_id=None))
     db.add(AuditLog(
         actor_user_id=actor.id,
         application_id=None,
         action="user_deleted",
-        reason=f"Usuario #{target.id} ({target.email}) eliminado. {payload.reason.strip()}",
+        reason=f"Usuario #{target.id} eliminado. {payload.reason.strip()}",
     ))
     db.delete(target)
     db.commit()
