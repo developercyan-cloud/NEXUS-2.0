@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Props = { token:string; user:{first_name:string;last_name:string;email:string;role:string}; onLogout:()=>void };
 type CaseRow = { application_id:number; status:string; updated_at:string|null; driver:{id:number;first_name:string;last_name:string;email:string;phone:string|null;is_active:boolean}|null; steps_total:number; steps_pending:number };
-type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };
+type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };\ntype ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;created_at:string|null};
 type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:{id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null}[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
 const labels:Record<string,string>={in_review:"En revisión administrativa",not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
 const statusOptions=[{value:"approved",label:"Aprobar"},{value:"needs_correction",label:"Solicitar corrección"},{value:"rejected",label:"Rechazar"},{value:"pending",label:"Devolver a revisión"}];
@@ -18,7 +18,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
  const [items,setItems]=useState<CaseRow[]>([]);const [selected,setSelected]=useState<Detail|null>(null);
  const [search,setSearch]=useState("");const [filter,setFilter]=useState("all");const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [decision,setDecision]=useState<Record<number,string>>({});
- const [reasons,setReasons]=useState<Record<number,string>>({});const [message,setMessage]=useState("");
+ const [reasons,setReasons]=useState<Record<number,string>>({});const [message,setMessage]=useState("");\n const [managedUsers,setManagedUsers]=useState<ManagedUser[]>([]);const [userSearch,setUserSearch]=useState("");const [usersLoading,setUsersLoading]=useState(false);
  const isSuperadmin=user.role==="superadmin";
  const load=useCallback(async()=>{
   setLoading(true);setError("");
@@ -28,6 +28,30 @@ export default function AdminPanel({token,user,onLogout}:Props){
   finally{setLoading(false);}
  },[token,search,filter]);
  useEffect(()=>{void load();},[load]);
+ const loadUsers=useCallback(async()=>{
+  setUsersLoading(true);
+  try{const q=new URLSearchParams();if(userSearch.trim())q.set("search",userSearch.trim());const result=await api<{items:ManagedUser[]}>("/api/admin/users?"+q.toString(),token);setManagedUsers(result.items);}
+  catch(e){setError(e instanceof Error?e.message:"No se pudo cargar la lista de usuarios.");}
+  finally{setUsersLoading(false);}
+ },[token,userSearch]);
+ useEffect(()=>{if(isSuperadmin)void loadUsers();},[isSuperadmin,loadUsers]);
+ async function changeUserStatus(target:ManagedUser){
+  const next=!target.is_active;const reason=window.prompt(next?"Motivo del desbloqueo:":"Motivo del bloqueo por actividad inusual:");
+  if(!reason||reason.trim().length<5){setError("Debes indicar un motivo de al menos 5 caracteres.");return;}
+  setBusy(true);setError("");setMessage("");
+  try{await api("/api/admin/users/"+target.id+"/status",token,{method:"PATCH",body:JSON.stringify({is_active:next,reason:reason.trim()})});setMessage(next?"Cuenta desbloqueada.":"Cuenta bloqueada; el acceso quedó suspendido.");await loadUsers();}
+  catch(e){setError(e instanceof Error?e.message:"No se pudo cambiar el estado de la cuenta.");}
+  finally{setBusy(false);}
+ }
+ async function deleteUser(target:ManagedUser){
+  if(!window.confirm("¿Eliminar permanentemente la cuenta de "+target.first_name+" "+target.last_name+"? También se eliminará su expediente. Esta acción no se puede deshacer."))return;
+  const reason=window.prompt("Motivo de la eliminación:");
+  if(!reason||reason.trim().length<5){setError("Debes indicar un motivo de al menos 5 caracteres.");return;}
+  setBusy(true);setError("");setMessage("");
+  try{await api("/api/admin/users/"+target.id,token,{method:"DELETE",body:JSON.stringify({reason:reason.trim()})});setMessage("Usuario y expediente eliminados.");await loadUsers();await load();}
+  catch(e){setError(e instanceof Error?e.message:"No se pudo eliminar el usuario.");}
+  finally{setBusy(false);}
+ }
  async function openCase(id:number){setError("");setMessage("");try{const result=await api<Detail>("/api/admin/applications/"+id,token);setSelected(result);}catch(e){setError(e instanceof Error?e.message:"No se pudo abrir el expediente.");}}
  async function saveDecision(stepNumber:number){
   if(!selected)return;const status=decision[stepNumber]||"needs_correction";const reason=(reasons[stepNumber]||"").trim();
@@ -78,6 +102,16 @@ export default function AdminPanel({token,user,onLogout}:Props){
      </>}
     </section>
    </div>
+   {isSuperadmin&&<section className="admin-users-panel">
+    <div className="admin-users-heading"><div><div className="eyebrow">CONTROL DE ACCESO</div><h2>Gestión de usuarios</h2><p>Bloquea cuentas ante actividad inusual o elimina usuarios y sus expedientes.</p></div><span className="admin-role">SOLO SUPERADMIN</span></div>
+    <div className="admin-toolbar user-toolbar"><input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Buscar conductor por nombre, correo o ID…"/><button className="secondary-button" onClick={()=>void loadUsers()}>Actualizar usuarios</button></div>
+    {usersLoading?<div className="empty-state">Cargando usuarios…</div>:managedUsers.length===0?<div className="empty-state">No hay usuarios conductores para mostrar.</div>:<div className="managed-users-list">{managedUsers.map(target=><article className="managed-user-row" key={target.id}>
+     <div className="case-avatar">{target.first_name.slice(0,1)}{target.last_name.slice(0,1)}</div><div className="managed-user-info"><strong>{target.first_name} {target.last_name}</strong><small>{target.email} · Usuario #{target.id}</small><small>Registrado: {target.created_at?new Date(target.created_at).toLocaleDateString():"—"}</small></div>
+     <span className={"step-status "+(target.is_active?"status-approved":"status-rejected")}>{target.is_active?"Activo":"Bloqueado"}</span>
+     <div className="managed-user-actions"><button className="secondary-button" disabled={busy} onClick={()=>void changeUserStatus(target)}>{target.is_active?"Bloquear cuenta":"Desbloquear cuenta"}</button><button className="danger-button" disabled={busy} onClick={()=>void deleteUser(target)}>Eliminar</button></div>
+    </article>)}</div>}
+    <p className="admin-no-data">La eliminación se rechaza si existen documentos asociados hasta que esté disponible el borrado seguro de los archivos del almacenamiento privado.</p>
+   </section>}
    <p className="disclaimer">Los estados y decisiones de este panel son internos de NEXUS. No representan una aprobación, verificación ni activación oficial de Uber.</p>
    <footer className="workspace-footer"><span>NEXUS 2.0</span><span>Acceso administrativo protegido por rol</span></footer>
   </section>
