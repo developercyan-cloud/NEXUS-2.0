@@ -3,10 +3,10 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models import AccountStep, Application, AuditLog, Document, User
+from app.models import AccountStep, Application, AuditLog, Consent, Document, User
 from app.security import get_current_user, get_db
 
 router = APIRouter(prefix="/api/admin", tags=["administration"])
@@ -180,3 +180,100 @@ def decide_step(
         "reason": reason, "updated_at": step.updated_at.isoformat() if step.updated_at else None,
         "message": "Decisión administrativa registrada en la auditoría NEXUS.",
     }
+
+
+class UserStatusChange(BaseModel):
+    is_active: bool
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+class UserDeletion(BaseModel):
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+@router.get("/users")
+def list_driver_users(
+    search: str | None = Query(default=None, max_length=160),
+    actor: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    stmt = select(User).where(User.role == "driver").order_by(User.created_at.desc(), User.id.desc())
+    users = db.scalars(stmt).all()
+    needle = (search or "").strip().lower()
+    items = []
+    for target in users:
+        if needle and needle not in f"{target.first_name} {target.last_name} {target.email}".lower() and needle not in str(target.id):
+            continue
+        items.append({
+            "id": target.id, "first_name": target.first_name, "last_name": target.last_name,
+            "email": target.email, "phone": target.phone, "role": target.role,
+            "is_active": target.is_active,
+            "created_at": target.created_at.isoformat() if target.created_at else None,
+        })
+    return {"items": items, "total": len(items)}
+
+
+@router.patch("/users/{user_id}/status")
+def change_driver_status(
+    user_id: int,
+    payload: UserStatusChange,
+    actor: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None or target.role != "driver":
+        raise HTTPException(status_code=404, detail="Usuario conductor no encontrado.")
+    if target.id == actor.id:
+        raise HTTPException(status_code=400, detail="No puedes modificar tu propia cuenta.")
+    if target.is_active == payload.is_active:
+        return {"user_id": target.id, "is_active": target.is_active, "message": "La cuenta ya tenía ese estado."}
+    target.is_active = payload.is_active
+    action = "user_unblocked" if payload.is_active else "user_blocked"
+    db.add(AuditLog(
+        actor_user_id=actor.id,
+        application_id=None,
+        action=action,
+        reason=f"Usuario #{target.id} ({target.email}). {payload.reason.strip()}",
+    ))
+    db.commit()
+    return {
+        "user_id": target.id, "is_active": target.is_active,
+        "message": "Cuenta desbloqueada." if target.is_active else "Cuenta bloqueada. Los tokens existentes dejan de autorizar solicitudes.",
+    }
+
+
+@router.delete("/users/{user_id}")
+def delete_driver_user(
+    user_id: int,
+    payload: UserDeletion,
+    actor: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None or target.role != "driver":
+        raise HTTPException(status_code=404, detail="Usuario conductor no encontrado.")
+    applications = db.scalars(select(Application).where(Application.user_id == target.id)).all()
+    application_ids = [application.id for application in applications]
+    if application_ids:
+        stored_documents = db.scalars(
+            select(Document).where(Document.application_id.in_(application_ids))
+        ).all()
+        if stored_documents:
+            raise HTTPException(
+                status_code=409,
+                detail="Este usuario tiene documentos asociados. Antes de eliminarlo debe habilitarse el borrado seguro de los archivos en el almacenamiento privado.",
+            )
+        db.execute(update(AuditLog).where(AuditLog.application_id.in_(application_ids)).values(application_id=None))
+        for application in applications:
+            db.query(AccountStep).filter(AccountStep.application_id == application.id).delete(synchronize_session=False)
+            db.query(Consent).filter(Consent.application_id == application.id).delete(synchronize_session=False)
+            db.delete(application)
+    db.add(AuditLog(
+        actor_user_id=actor.id,
+        application_id=None,
+        action="user_deleted",
+        reason=f"Usuario #{target.id} ({target.email}) eliminado. {payload.reason.strip()}",
+    ))
+    db.delete(target)
+    db.commit()
+    return {"user_id": user_id, "message": "Usuario y expediente eliminados. La acción quedó registrada en auditoría."}
