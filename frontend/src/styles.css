@@ -191,3 +191,22 @@ a{color:inherit;text-decoration:none}
 @media(max-width:1050px){.admin-layout{grid-template-columns:1fr}.admin-case-list{max-height:360px;overflow:auto}.admin-decision{grid-template-columns:1fr 1fr}.admin-decision textarea{grid-column:1/-1}.admin-decision .submit-button{grid-column:1/-1}}
 @media(max-width:650px){.admin-intro{padding:19px}.admin-intro h2{font-size:21px}.admin-count{width:65px;height:65px;flex-basis:65px}.admin-count strong{font-size:20px}.admin-toolbar{grid-template-columns:1fr}.admin-detail{padding:0 11px 13px}.admin-detail-head{flex-direction:column}.admin-data-grid{grid-template-columns:1fr}.admin-decision{grid-template-columns:1fr}.admin-decision textarea,.admin-decision .submit-button{grid-column:1}}
 \n.status-in_review{background:rgba(99,102,241,.18);color:#c1c5ff;border:1px solid rgba(129,140,248,.36)}\n
+
+/* Superadmin user access controls */
+.admin-users-panel{margin-top:20px;border:1px solid rgba(166,180,230,.14);border-radius:10px;background:#0e1830;padding:17px}
+.admin-users-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:15px;border-bottom:1px solid rgba(255,255,255,.08)}
+.admin-users-heading h2{font:600 19px 'Space Grotesk',sans-serif;margin:7px 0 5px;color:#e8edff}
+.admin-users-heading p{font-size:10px;line-height:1.6;color:#8f9dbb;margin:0}
+.user-toolbar{grid-template-columns:minmax(180px,1fr) auto;margin:13px 0}
+.managed-users-list{display:grid;gap:8px}
+.managed-user-row{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid rgba(166,180,230,.1);border-radius:8px;background:#101b33;min-width:0}
+.managed-user-info{display:grid;gap:4px;min-width:0;flex:1}
+.managed-user-info strong{font-size:10px;color:#e4eaff}
+.managed-user-info small{font-size:9px;color:#8290af;overflow-wrap:anywhere}
+.managed-user-row>.step-status{font-size:8px;white-space:nowrap}
+.managed-user-actions{display:flex;align-items:center;gap:7px}
+.managed-user-actions .secondary-button,.managed-user-actions .danger-button{font-size:9px;padding:8px 10px;white-space:nowrap}
+.danger-button{border:1px solid rgba(255,103,123,.35);border-radius:7px;background:rgba(160,43,67,.13);color:#ff9eae;cursor:pointer}
+.danger-button:hover{background:rgba(160,43,67,.25)}
+.danger-button:disabled,.managed-user-actions button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:760px){.managed-user-row{flex-wrap:wrap}.managed-user-info{min-width:calc(100% - 55px)}.managed-user-row>.step-status{margin-left:45px}.managed-user-actions{width:100%;margin-left:45px}.managed-user-actions button{flex:1}.user-toolbar{grid-template-columns:1fr}.admin-users-heading{align-items:flex-start;flex-direction:column}}
