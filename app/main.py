@@ -5,6 +5,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, check_database, engine
 from app import models  # noqa: F401 - registers SQLAlchemy models with Base.metadata
@@ -97,3 +98,20 @@ def root():
         "message": "API is running. Build the frontend to enable the web portal.",
         "docs": "/docs",
     }
+
+
+
+frontend_dist = Path(__file__).parent.parent / "frontend" / "dist"
+assets_dir = frontend_dist / "assets"
+if assets_dir.exists():
+    app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def frontend_fallback(full_path: str):
+    # API routes are declared above. Unknown browser paths return the SPA shell.
+    index = frontend_dist / "index.html"
+    if index.exists():
+        return FileResponse(index)
+    from fastapi import HTTPException
+    raise HTTPException(status_code=404, detail="Frontend build not found.")
