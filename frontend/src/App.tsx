@@ -90,7 +90,7 @@ export default function App(){
   const [generating,setGenerating]=useState(false);
   const [formMessage,setFormMessage]=useState("");
   const [formError,setFormError]=useState("");
-  const [authForm,setAuthForm]=useState({first_name:"",last_name:"",email:"",phone:"",password:""});
+  const [authForm,setAuthForm]=useState({first_name:"",last_name:"",email:"",phone:"",password:"",platform:""});
 
   const loadWorkspace=useCallback(async(accessToken:string)=>{
     const [profile,dossier]=await Promise.all([
@@ -272,6 +272,7 @@ export default function App(){
         {error&&<div className="notice error" role="alert">{error}</div>}{notice&&<div className="notice success">{notice}</div>}
         <form onSubmit={submitAuth}>
           {mode==="register"&&<>
+            <label className="platform-select-field">Plataforma de interés<select required value={authForm.platform} onChange={e=>updateAuthField("platform",e.target.value)}><option value="">Selecciona una plataforma</option><option value="uberx" disabled>UberX · Próximamente</option><option value="ubereats" disabled>Uber Eats · Próximamente</option><option value="doordash">DoorDash</option><option value="lyft">Lyft</option></select></label>
             <div className="registration-generator"><div><strong>Datos personales</strong><span>Completa automáticamente nombre, apellido y teléfono.</span></div><button type="button" className="generator-button" onClick={generateRegistrationInfo}>✦ Obtener información</button></div>
             <div className="field-row"><label>Nombre<input required autoComplete="given-name" value={authForm.first_name} onChange={e=>updateAuthField("first_name",e.target.value)} placeholder="Tu nombre" maxLength={100}/></label><label>Apellido<input required autoComplete="family-name" value={authForm.last_name} onChange={e=>updateAuthField("last_name",e.target.value)} placeholder="Tu apellido" maxLength={100}/></label></div>
           </>}
