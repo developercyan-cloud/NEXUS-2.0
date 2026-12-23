@@ -297,7 +297,9 @@ def list_driver_users(
         ).all() if application else []
         completed_steps = sum(1 for step in steps if step.status in {"approved", "completed", "externally_verified"})
         next_step = next((step.step_number for step in sorted(steps, key=lambda item: item.step_number)
-                          if step.status not in {"approved", "completed", "externally_verified"}), 10 if len(steps) < 10 else None)
+                          if step.status not in {"approved", "completed", "externally_verified"}), None)
+        if next_step is None and len(steps) < 10:
+            next_step = max((step.step_number for step in steps), default=0) + 1
         latest_step_activity = max((step.updated_at for step in steps if step.updated_at), default=None)
         latest_audit_activity = db.scalar(
             select(func.max(AuditLog.created_at)).where(AuditLog.application_id == application.id)
