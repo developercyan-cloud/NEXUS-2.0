@@ -1,5 +1,6 @@
 import json
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -33,6 +34,7 @@ class RegisterInput(BaseModel):
     email: str = Field(min_length=5, max_length=320)
     phone: str | None = Field(default=None, max_length=40)
     password: str = Field(min_length=12, max_length=128)
+    platform: Literal["doordash", "lyft"] | None = None
 
     @field_validator("email")
     @classmethod
@@ -101,6 +103,7 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
             step_number=number,
             step_key=key,
             status="completed" if number == 1 else "not_started",
+            notes=json.dumps({"platform": payload.platform}) if number == 1 and payload.platform else None,
         ))
 
     db.commit()
