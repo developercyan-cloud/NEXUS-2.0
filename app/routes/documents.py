@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Application, AuditLog, Document, User
+from app.models import AccountStep, Application, AuditLog, Document, User
 from app.security import get_current_user, get_db
 from app.storage import document_path, save_document
 
@@ -201,6 +201,21 @@ def review_document(
     doc.review_reason = reason or None
     doc.reviewed_by = actor.id
     doc.reviewed_at = datetime.now(timezone.utc)
+    if payload.status in {"rejected", "needs_correction"}:
+        step = db.scalar(select(AccountStep).where(
+            AccountStep.application_id == doc.application_id,
+            AccountStep.step_number == doc.step_number,
+        ))
+        application = db.get(Application, doc.application_id)
+        if step is not None:
+            step.status = "needs_correction"
+        if application is not None:
+            application.status = "needs_correction"
+        db.add(AuditLog(
+            actor_user_id=actor.id, application_id=doc.application_id,
+            action=f"step_status_changed:{doc.step_number}:needs_correction",
+            reason=f"Se requiere corregir el documento {doc.document_type}. {reason}",
+        ))
     db.add(AuditLog(
         actor_user_id=actor.id, application_id=doc.application_id,
         action=f"document_reviewed:{doc.id}:{payload.status}",
