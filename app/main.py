@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.database import Base, check_database, engine
 from app import models  # noqa: F401 - registers SQLAlchemy models with Base.metadata
 from app.routes.auth import router as auth_router
+from app.routes.workflow import router as workflow_router
 
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ app = FastAPI(
 )
 
 app.include_router(auth_router)
+app.include_router(workflow_router)
 
 
 origins = [
