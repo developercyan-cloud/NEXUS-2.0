@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models import AccountStep, Application, AuditLog, Document, User
 from app.security import get_current_user, get_db
 from app.storage import document_path, save_document
+from app.workflow_access import require_previous_stage_approved
 
 router = APIRouter(prefix="/api/applications/me", tags=["private-documents"])
 admin_router = APIRouter(prefix="/api/admin", tags=["administration-documents"])
@@ -101,6 +102,7 @@ async def upload_my_document(
     if document_type not in DOCUMENT_TYPES or DOCUMENT_TYPES[document_type] != step_number:
         raise HTTPException(status_code=422, detail="El tipo de documento no corresponde a la etapa seleccionada.")
     application = _application(db, current_user.id)
+    require_previous_stage_approved(db, application.id, step_number)
     content = await file.read(MAX_FILE_SIZE + 1)
     if not content:
         raise HTTPException(status_code=422, detail="El archivo está vacío.")
