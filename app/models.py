@@ -50,6 +50,13 @@ class Document(Base):
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     review_status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    content_type: Mapped[str | None] = mapped_column(String(120))
+    file_size: Mapped[int | None] = mapped_column(Integer)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    review_reason: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 class Consent(Base):
     __tablename__ = "consents"
