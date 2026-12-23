@@ -1,4 +1,6 @@
 import json
+import random
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -59,6 +61,65 @@ def _validate_stage(step_number: int, data: dict[str, Any], action: str) -> None
             raise HTTPException(status_code=422, detail="El año del vehículo no es válido.")
         if year < 1980 or year > 2100:
             raise HTTPException(status_code=422, detail="El año del vehículo no es válido.")
+
+
+@router.post("/me/test-personal-data")
+def generate_personal_data(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generate and persist synthetic personal/address fields for the current NEXUS test workspace."""
+    application = _get_application(db, current_user.id)
+    step = db.scalar(
+        select(AccountStep).where(
+            AccountStep.application_id == application.id,
+            AccountStep.step_number == 2,
+            AccountStep.step_key == "personal",
+        )
+    )
+    if step is None:
+        raise HTTPException(status_code=404, detail="No se encontró la etapa de información personal.")
+    if step.status in {"pending", "external_pending", "approved", "completed", "externally_verified"}:
+        raise HTTPException(status_code=409, detail="La etapa está bloqueada y no se puede modificar.")
+
+    locations = [
+        ("Phoenix", "Arizona", "85001"),
+        ("Tampa", "Florida", "33602"),
+        ("Austin", "Texas", "78701"),
+        ("Columbus", "Ohio", "43215"),
+        ("Charlotte", "North Carolina", "28202"),
+        ("Denver", "Colorado", "80202"),
+        ("Nashville", "Tennessee", "37201"),
+        ("Las Vegas", "Nevada", "89101"),
+        ("Orlando", "Florida", "32801"),
+        ("Sacramento", "California", "95814"),
+    ]
+    street_names = [
+        "Maple", "Oak", "Cedar", "Pine", "Willow", "Lakeview",
+        "Sunset", "Highland", "Park", "Riverside", "Meadow", "Hillcrest",
+    ]
+    street_types = ["St", "Ave", "Blvd", "Dr", "Ln", "Way", "Ct"]
+    city, state, postal_code = random.choice(locations)
+    birth_date = date.today() - timedelta(days=random.randint(21 * 365, 60 * 365))
+    data = {
+        "date_of_birth": birth_date.isoformat(),
+        "street": f"{random.randint(100, 9999)} {random.choice(street_names)} {random.choice(street_types)}",
+        "apartment": random.choice(["", f"Apt {random.randint(1, 40)}", f"Unit {random.randint(1, 30)}"]),
+        "city": city,
+        "state": state,
+        "postal_code": postal_code,
+        "country": "United States",
+    }
+    step.notes = json.dumps(data, ensure_ascii=False)
+    step.status = "in_progress"
+    db.commit()
+    db.refresh(step)
+    return {
+        "data": data,
+        "step_number": 2,
+        "status": step.status,
+        "message": "Datos generados y guardados correctamente.",
+    }
 
 @router.put("/me/steps/{step_number}")
 def update_my_step(
