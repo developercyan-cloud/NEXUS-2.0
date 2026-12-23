@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 
 from app.database import Base, check_database, engine
 from app import models  # noqa: F401 - registers SQLAlchemy models with Base.metadata
+from app.routes.auth import router as auth_router
 
 
 @asynccontextmanager
@@ -21,10 +22,13 @@ async def lifespan(application: FastAPI):
 
 app = FastAPI(
     title="NEXUS 2.0 API",
-    version="0.2.0",
+    version="0.3.0",
     description="Driver onboarding and case-management API.",
     lifespan=lifespan,
 )
+
+app.include_router(auth_router)
+
 
 origins = [
     origin.strip()
@@ -47,7 +51,7 @@ def health() -> dict[str, str]:
             "status": "degraded",
             "service": "nexus-api",
             "database": "not_configured",
-            "version": "0.2.0",
+            "version": "0.3.0",
         }
     try:
         check_database()
