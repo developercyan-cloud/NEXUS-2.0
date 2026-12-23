@@ -122,7 +122,7 @@ def login(payload: LoginInput, db: Session = Depends(get_db)):
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is disabled.")
     return {
-        "access_token": create_access_token(user.id),
+        "access_token": create_access_token(user.id, user.token_version),
         "token_type": "bearer",
         "user": user_output(user).model_dump(),
     }
