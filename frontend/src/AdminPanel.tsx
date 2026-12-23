@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 type Props = { token:string; user:{first_name:string;last_name:string;email:string;role:string}; onLogout:()=>void };
 type CaseRow = { application_id:number; status:string; updated_at:string|null; driver:{id:number;first_name:string;last_name:string;email:string;phone:string|null;is_active:boolean}|null; steps_total:number; steps_pending:number };
 type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };
-type ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;created_at:string|null};
+type ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;platform:string|null;application_status:string|null;created_at:string|null};
 type DocumentRecord = {id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null;content_type:string|null;file_size:number|null;review_reason:string|null;is_current:boolean};
 type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:DocumentRecord[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
 const labels:Record<string,string>={superseded:"Versión sustituida",in_review:"En revisión administrativa",not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
@@ -38,7 +38,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
   catch(e){setError(e instanceof Error?e.message:"No se pudo cargar la lista de usuarios.");}
   finally{setUsersLoading(false);}
  },[token,userSearch]);
- useEffect(()=>{if(isSuperadmin)void loadUsers();},[isSuperadmin,loadUsers]);
+ useEffect(()=>{void loadUsers();},[loadUsers]);
  async function changeUserStatus(target:ManagedUser){
   const next=!target.is_active;const reason=window.prompt(next?"Motivo del desbloqueo:":"Motivo del bloqueo por actividad inusual:");
   if(!reason||reason.trim().length<5){setError("Debes indicar un motivo de al menos 5 caracteres.");return;}
@@ -140,16 +140,16 @@ export default function AdminPanel({token,user,onLogout}:Props){
      </>}
     </section>
    </div>
-   {isSuperadmin&&<section className="admin-users-panel">
-    <div className="admin-users-heading"><div><div className="eyebrow">CONTROL DE ACCESO</div><h2>Gestión de usuarios</h2><p>Bloquea cuentas ante actividad inusual o elimina usuarios y sus expedientes.</p></div><span className="admin-role">SOLO SUPERADMIN</span></div>
+   <section className="admin-users-panel">
+    <div className="admin-users-heading"><div><div className="eyebrow">{isSuperadmin?"CONTROL DE ACCESO":"DIRECTORIO DE CONDUCTORES"}</div><h2>{isSuperadmin?"Gestión de usuarios":"Usuarios registrados"}</h2><p>{isSuperadmin?"Consulta y administra las cuentas de conductores.":"Consulta los datos de registro y el estado de las cuentas. Este perfil tiene permisos de solo lectura."}</p></div><span className="admin-role">{isSuperadmin?"SOLO SUPERADMIN":"SOLO LECTURA"}</span></div>
     <div className="admin-toolbar user-toolbar"><input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Buscar conductor por nombre, correo o ID…"/><button className="secondary-button" onClick={()=>void loadUsers()}>Actualizar usuarios</button></div>
     {usersLoading?<div className="empty-state">Cargando usuarios…</div>:managedUsers.length===0?<div className="empty-state">No hay usuarios conductores para mostrar.</div>:<div className="managed-users-list">{managedUsers.map(target=><article className="managed-user-row" key={target.id}>
-     <div className="case-avatar">{target.first_name.slice(0,1)}{target.last_name.slice(0,1)}</div><div className="managed-user-info"><strong>{target.first_name} {target.last_name}</strong><small>{target.email} · Usuario #{target.id}</small><small>Registrado: {target.created_at?new Date(target.created_at).toLocaleDateString():"—"}</small></div>
+     <div className="case-avatar">{target.first_name.slice(0,1)}{target.last_name.slice(0,1)}</div><div className="managed-user-info"><strong>{target.first_name} {target.last_name}</strong><small>{target.email} · Usuario #{target.id}</small><small>{target.phone||"Teléfono no registrado"} · Plataforma: {target.platform==="uberx"?"UberX":target.platform==="ubereats"?"Uber Eats":"No especificada"}</small><small>Registrado: {target.created_at?new Date(target.created_at).toLocaleDateString():"—"} · Expediente: {labels[target.application_status||""]||target.application_status||"Sin expediente"}</small></div>
      <span className={"step-status "+(target.is_active?"status-approved":"status-rejected")}>{target.is_active?"Activo":"Bloqueado"}</span>
-     <div className="managed-user-actions"><button className="secondary-button" disabled={busy} onClick={()=>void changeUserStatus(target)}>{target.is_active?"Bloquear cuenta":"Desbloquear cuenta"}</button><button className="danger-button" disabled={busy} onClick={()=>void deleteUser(target)}>Eliminar</button></div>
+     {isSuperadmin&&<div className="managed-user-actions"><button className="secondary-button" disabled={busy} onClick={()=>void changeUserStatus(target)}>{target.is_active?"Bloquear cuenta":"Desbloquear cuenta"}</button><button className="danger-button" disabled={busy} onClick={()=>void deleteUser(target)}>Eliminar</button></div>}
     </article>)}</div>}
-    <p className="admin-no-data">Al eliminar un expediente, NEXUS retira primero sus archivos del área privada y luego elimina los registros asociados.</p>
-   </section>}
+    {isSuperadmin&&<p className="admin-no-data">Al eliminar un expediente, NEXUS retira primero sus archivos del área privada y luego elimina los registros asociados.</p>}
+   </section>
    <p className="disclaimer">Los estados y decisiones de este panel son internos de NEXUS. No representan una aprobación, verificación ni activación oficial de Uber.</p>
    <footer className="workspace-footer"><span>NEXUS 2.0</span><span>Acceso administrativo protegido por rol</span></footer>
   </section>
