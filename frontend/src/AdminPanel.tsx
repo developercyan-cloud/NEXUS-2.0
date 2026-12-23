@@ -4,7 +4,7 @@ type Props = { token:string; user:{first_name:string;last_name:string;email:stri
 type CaseRow = { application_id:number; status:string; updated_at:string|null; driver:{id:number;first_name:string;last_name:string;email:string;phone:string|null;is_active:boolean}|null; steps_total:number; steps_pending:number };
 type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };
 type ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;platform:string|null;application_status:string|null;created_at:string|null;current_step:number|null;steps_completed:number;steps_total:number;progress_percent:number;last_activity:string|null};
-type Dashboard = {metrics:Record<string,number>;recent_activity:{id:number;action:string;reason:string|null;actor:string;application_id:number|null;created_at:string|null}[];alerts:{application_id:number;status:string;driver:string;updated_at:string|null}[]};
+type Dashboard = {metrics:Record<string,number>;alerts:{application_id:number;status:string;driver:string;updated_at:string|null}[]};
 type DocumentRecord = {id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null;content_type:string|null;file_size:number|null;review_reason:string|null;is_current:boolean};
 type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:DocumentRecord[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
 const labels:Record<string,string>={superseded:"Versión sustituida",in_review:"En revisión administrativa",not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
@@ -105,7 +105,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
    <header className="workspace-top"><div><span className="breadcrumb">NEXUS / ADMINISTRACIÓN</span><h1>Revisión de expedientes</h1></div><span className="admin-role">{isSuperadmin?"SUPERADMIN":"MODERADOR · SOLO LECTURA"}</span></header>
    <div className="admin-intro"><div><div className="eyebrow">CENTRO DE CONTROL</div><h2>Expedientes de conductores</h2><p>Consulta los datos enviados, el estado de cada etapa y el historial de decisiones internas.</p></div><div className="admin-count"><strong>{items.length}</strong><span>EXPEDIENTES</span></div></div>
    <section className="admin-dashboard">
-    <div className="admin-dashboard-title"><div><div className="eyebrow">INDICADORES OPERATIVOS</div><h2>Resumen general</h2></div><button className="secondary-button" onClick={()=>{void loadDashboard();void loadUsers();void load();}}>Actualizar panel</button></div>
+    <div className="admin-dashboard-title"><div><div className="eyebrow">NEXUS · CENTRO DE CONTROL</div><h2>Resumen general</h2><p>Indicadores clave y expedientes que requieren atención.</p></div><button className="secondary-button" onClick={()=>{void loadDashboard();void loadUsers();void load();}}>Actualizar panel</button></div>
     {dashboardLoading?<div className="empty-state">Cargando indicadores…</div>:dashboard&&<>
      <div className="admin-metric-grid">
       {[["Usuarios registrados","total_users","users"],["Usuarios activos","active_users","user-check"],["Nuevos hoy","new_users_today","user-plus"],["Expedientes","total_applications","folder-open"],["En progreso","in_progress","activity"],["En revisión","in_review","file-clock"],["Aprobados","approved","check-circle"],["Documentos pendientes","pending_documents","file-warning"]].map(([label,key,ico])=><article className="admin-metric-card" key={key}><span className="metric-icon">{ico==="users"?"◉":ico==="user-check"?"✓":ico==="user-plus"?"＋":ico==="folder-open"?"▣":ico==="activity"?"⌁":ico==="file-clock"?"◷":ico==="check-circle"?"✓":"▤"}</span><strong>{dashboard.metrics[key]??0}</strong><small>{label}</small></article>)}
@@ -114,9 +114,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
       <section className="admin-dashboard-box"><div className="admin-section-heading"><strong>Alertas administrativas</strong><span>{dashboard.alerts.length}</span></div>
        {dashboard.alerts.length===0?<p className="admin-no-data">No hay expedientes que requieran atención especial.</p>:dashboard.alerts.map(alert=><div className="dashboard-alert" key={alert.application_id}><div><strong>{alert.driver}</strong><small>Expediente #{alert.application_id} · {labels[alert.status]||alert.status}</small></div><span className={"step-status status-"+alert.status}>{labels[alert.status]||alert.status}</span></div>)}
       </section>
-      <section className="admin-dashboard-box"><div className="admin-section-heading"><strong>Actividad reciente</strong><span>{dashboard.recent_activity.length}</span></div>
-       {dashboard.recent_activity.length===0?<p className="admin-no-data">Todavía no hay actividad administrativa registrada.</p>:dashboard.recent_activity.map(event=><div className="dashboard-activity" key={event.id}><span className="activity-dot"/><div><strong>{event.action.replaceAll("_"," ")}</strong><small>{event.actor}{event.application_id?" · Expediente #"+event.application_id:""} · {event.created_at?new Date(event.created_at).toLocaleString():"Fecha no disponible"}</small></div></div>)}
-      </section>
+
      </div>
     </>}
    </section>

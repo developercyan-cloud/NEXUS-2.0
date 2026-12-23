@@ -294,3 +294,43 @@ a{color:inherit;text-decoration:none}
 .user-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6578ff,#8d78ef)}
 @media(max-width:900px){.admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard-columns{grid-template-columns:1fr}}
 @media(max-width:650px){.admin-dashboard{padding:12px}.admin-dashboard-title{align-items:flex-start;flex-direction:column}.admin-metric-card{padding:10px}.admin-metric-card strong{font-size:18px}}
+
+
+/* Refined administrative dashboard presentation */
+.admin-dashboard{
+ position:relative;isolation:isolate;overflow:hidden;
+ margin:20px 0 24px;padding:22px;
+ border:1px solid rgba(153,169,255,.2);border-radius:15px;
+ background:radial-gradient(ellipse at 92% 0%,rgba(105,119,255,.13),transparent 38%),linear-gradient(145deg,#111d38 0%,#0c162c 75%);
+ box-shadow:0 16px 42px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.035)
+}
+.admin-dashboard:before{content:"";position:absolute;z-index:-1;right:-70px;top:-115px;width:240px;height:240px;border:1px solid rgba(150,162,255,.09);border-radius:50%;box-shadow:0 0 0 28px rgba(150,162,255,.025),0 0 0 58px rgba(150,162,255,.018)}
+.admin-dashboard-title{align-items:center;margin-bottom:18px}
+.admin-dashboard-title h2{font-size:21px;letter-spacing:-.035em;margin:5px 0 4px}
+.admin-dashboard-title p{margin:0;color:#8998b9;font-size:10px;line-height:1.5}
+.admin-dashboard-title .eyebrow{color:#aeb8ff;font-size:8px;letter-spacing:.17em}
+.admin-dashboard-title .secondary-button{border-color:rgba(160,174,255,.24);background:rgba(130,145,255,.09);color:#dce2ff;border-radius:8px;padding:9px 13px}
+.admin-dashboard-title .secondary-button:hover{background:rgba(130,145,255,.17);border-color:rgba(160,174,255,.4)}
+.admin-metric-grid{gap:11px}
+.admin-metric-card{
+ position:relative;overflow:hidden;min-height:82px;padding:14px 15px;
+ border:1px solid rgba(157,173,235,.12);border-radius:11px;
+ background:linear-gradient(145deg,rgba(28,43,74,.92),rgba(17,29,51,.96));
+ transition:transform .18s ease,border-color .18s ease,background .18s ease
+}
+.admin-metric-card:hover{transform:translateY(-2px);border-color:rgba(153,166,255,.3);background:linear-gradient(145deg,rgba(34,49,84,.98),rgba(19,31,55,.98))}
+.admin-metric-card:after{content:"";position:absolute;right:-18px;bottom:-33px;width:82px;height:82px;border-radius:50%;background:rgba(126,139,255,.055)}
+.metric-icon{width:32px;height:32px;border:1px solid rgba(148,160,255,.13);border-radius:9px;background:rgba(124,139,255,.12);color:#c0c8ff;font-size:15px}
+.admin-metric-card strong{font-size:23px;letter-spacing:-.04em}
+.admin-metric-card small{font-size:9px;color:#9aa8c7;letter-spacing:.015em}
+.admin-dashboard-columns{grid-template-columns:minmax(0,1fr);margin-top:13px}
+.admin-dashboard-box{padding:15px;border:1px solid rgba(157,173,235,.12);border-radius:11px;background:rgba(15,27,49,.7)}
+.admin-dashboard-box .admin-section-heading{margin-bottom:4px}
+.admin-dashboard-box .admin-section-heading strong{font-size:11px;letter-spacing:.01em;color:#e6ebff}
+.admin-dashboard-box .admin-section-heading span{display:grid;place-items:center;min-width:23px;height:23px;border-radius:7px;background:rgba(137,150,255,.13);color:#c2caff;font-size:9px}
+.dashboard-alert{padding:12px 3px;border-bottom-color:rgba(255,255,255,.07)}
+.dashboard-alert strong{font-size:10px}
+.dashboard-alert small{font-size:9px}
+.admin-dashboard-box .admin-no-data{padding:12px 0;margin:0;color:#91a0bf;font-size:10px}
+@media(max-width:900px){.admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.admin-dashboard{padding:15px;border-radius:12px}.admin-dashboard-title{align-items:flex-start}.admin-dashboard-title h2{font-size:19px}.admin-metric-grid{gap:8px}.admin-metric-card{min-height:76px;padding:11px}.admin-metric-card strong{font-size:20px}}
