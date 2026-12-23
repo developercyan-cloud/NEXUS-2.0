@@ -35,7 +35,7 @@ def save_document(application_id: int, extension: str, content: bytes) -> str:
 
 
 def document_path(storage_key: str) -> Path:
-    if not re.fullmatch(r"[0-9]+/[a-f0-9]{32}\\.(pdf|jpg|png|webp)", storage_key or ""):
+    if not re.fullmatch(r"[0-9]+/[a-f0-9]{32}\.(pdf|jpg|png|webp)", storage_key or ""):
         raise RuntimeError("Referencia de archivo no válida.")
     root = _root()
     path = (root / storage_key).resolve()
