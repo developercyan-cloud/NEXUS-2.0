@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 
 type Props = { token:string; user:{first_name:string;last_name:string;email:string;role:string}; onLogout:()=>void };
 type CaseRow = { application_id:number; status:string; updated_at:string|null; driver:{id:number;first_name:string;last_name:string;email:string;phone:string|null;is_active:boolean}|null; steps_total:number; steps_pending:number };
-type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };\ntype ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;created_at:string|null};
+type Step = { id:number; number:number; title:string; key:string; status:string; data:Record<string,unknown>; updated_at:string|null };
+type ManagedUser = {id:number;first_name:string;last_name:string;email:string;phone:string|null;role:string;is_active:boolean;created_at:string|null};
 type Detail = { application_id:number; status:string; driver:CaseRow["driver"]; steps:Step[]; documents:{id:number;step_number:number;document_type:string;original_filename:string;review_status:string;uploaded_at:string|null}[]; audit:{id:number;actor_user_id:number|null;action:string;reason:string|null;created_at:string|null}[] };
 const labels:Record<string,string>={in_review:"En revisión administrativa",not_started:"No iniciada",pending:"En revisión",in_progress:"Borrador",approved:"Aprobada",rejected:"Rechazada",needs_correction:"Requiere corrección",external_pending:"Verificación externa pendiente",externally_verified:"Verificada externamente",completed:"Completada"};
 const statusOptions=[{value:"approved",label:"Aprobar"},{value:"needs_correction",label:"Solicitar corrección"},{value:"rejected",label:"Rechazar"},{value:"pending",label:"Devolver a revisión"}];
@@ -18,7 +19,8 @@ export default function AdminPanel({token,user,onLogout}:Props){
  const [items,setItems]=useState<CaseRow[]>([]);const [selected,setSelected]=useState<Detail|null>(null);
  const [search,setSearch]=useState("");const [filter,setFilter]=useState("all");const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [decision,setDecision]=useState<Record<number,string>>({});
- const [reasons,setReasons]=useState<Record<number,string>>({});const [message,setMessage]=useState("");\n const [managedUsers,setManagedUsers]=useState<ManagedUser[]>([]);const [userSearch,setUserSearch]=useState("");const [usersLoading,setUsersLoading]=useState(false);
+ const [reasons,setReasons]=useState<Record<number,string>>({});const [message,setMessage]=useState("");
+ const [managedUsers,setManagedUsers]=useState<ManagedUser[]>([]);const [userSearch,setUserSearch]=useState("");const [usersLoading,setUsersLoading]=useState(false);
  const isSuperadmin=user.role==="superadmin";
  const load=useCallback(async()=>{
   setLoading(true);setError("");
