@@ -1,13 +1,29 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from contextlib import asynccontextmanager
 from pathlib import Path
 import os
 
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+
+from app.database import Base, check_database, engine
+from app import models  # noqa: F401 - registers SQLAlchemy models with Base.metadata
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    # Create the initial schema when Railway provides DATABASE_URL.
+    # Use Alembic migrations before evolving production schemas.
+    if engine is not None:
+        Base.metadata.create_all(bind=engine)
+    yield
+
+
 app = FastAPI(
     title="NEXUS 2.0 API",
-    version="0.1.0",
+    version="0.2.0",
     description="Driver onboarding and case-management API.",
+    lifespan=lifespan,
 )
 
 origins = [
@@ -26,7 +42,28 @@ app.add_middleware(
 
 @app.get("/api/health", tags=["system"])
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "nexus-api", "version": "0.1.0"}
+    if engine is None:
+        return {
+            "status": "degraded",
+            "service": "nexus-api",
+            "database": "not_configured",
+            "version": "0.2.0",
+        }
+    try:
+        check_database()
+        return {
+            "status": "ok",
+            "service": "nexus-api",
+            "database": "connected",
+            "version": "0.2.0",
+        }
+    except Exception:
+        return {
+            "status": "degraded",
+            "service": "nexus-api",
+            "database": "connection_error",
+            "version": "0.2.0",
+        }
 
 
 @app.get("/api/workflow/stages", tags=["workflow"])
