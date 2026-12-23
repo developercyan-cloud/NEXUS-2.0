@@ -1,8 +1,9 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import AdminPanel from "./AdminPanel";
 
 type User = { id:number; email:string; first_name:string; last_name:string; phone:string|null; role:string; is_active:boolean };
 type StageDefinition = { number:number; key:string; title:string };
-type StepRecord = { id:number; number:number; key:string; status:string; data:Record<string, unknown> };
+type StepRecord = { id:number; number:number; key:string; status:string; data:Record<string, unknown>; review_reason?:string|null };
 type Application = { application_id:number; status:string; steps:StepRecord[] };
 type AuthResponse = { access_token:string; token_type:string; user:User; application_id?:number; message?:string };
 type FieldSpec = { key:string; label:string; type?:"text"|"date"|"number"|"select"|"checkbox"; required?:boolean; options?:string[] };
@@ -154,6 +155,9 @@ export default function App(){
   if(booting)return <main className="loading-screen"><div className="brand-mark">N</div><p>Preparando tu espacio NEXUS…</p></main>;
 
   if(user&&token){
+    if(user.role==="moderator"||user.role==="superadmin"){
+      return <AdminPanel token={token} user={user} onLogout={logout}/>;
+    }
     const currentStage=stages.find(s=>s.number===activeStage);
     const currentRecord=application?.steps.find(s=>s.number===activeStage);
     const isEditable=activeStage!==null&&editableStages.includes(activeStage)&&!["pending","external_pending","approved","completed","externally_verified"].includes(currentRecord?.status||"");
@@ -210,6 +214,7 @@ export default function App(){
             <span className={"step-status status-"+(currentRecord?.status||"not_started")}>{statusLabels[currentRecord?.status||"not_started"]||"No iniciada"}</span>
             {currentRecord?.status==="pending"&&<div className="notice info">Esta etapa fue enviada correctamente y está bloqueada para edición mientras el equipo de NEXUS realiza la revisión. Si se requieren cambios, el equipo revisor deberá solicitar correcciones.</div>}
             {currentRecord?.status==="external_pending"&&<div className="notice info">Esta etapa está pendiente de una verificación externa y permanece bloqueada para edición.</div>}
+            {(currentRecord?.status==="needs_correction"||currentRecord?.status==="rejected")&&currentRecord.review_reason&&<div className="notice error"><strong>Observaciones del equipo revisor:</strong><br/>{currentRecord.review_reason}</div>}
             <p>{activeStage===1?("Cuenta registrada para "+user.first_name+" "+user.last_name+" ("+user.email+")."):(stageDescriptions[activeStage]||"Esta etapa es gestionada por el equipo revisor de NEXUS.")}</p>
             {activeStage===7&&<p>El resultado solo podrá registrarse cuando exista una respuesta verificable del proveedor autorizado. No ingreses información de acceso a cuentas externas ni códigos de verificación.</p>}
             {activeStage>=8&&<p>Los cambios de estado de esta etapa son responsabilidad del personal autorizado de NEXUS.</p>}
