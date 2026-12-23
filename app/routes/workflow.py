@@ -79,8 +79,8 @@ def update_my_step(
     )
     if step is None:
         raise HTTPException(status_code=404, detail="No se encontró esta etapa.")
-    if step.status in {"approved", "completed", "externally_verified"}:
-        raise HTTPException(status_code=409, detail="Esta etapa ya fue aprobada y está bloqueada.")
+    if step.status in {"pending", "external_pending", "approved", "completed", "externally_verified"}:
+        raise HTTPException(status_code=409, detail="Esta etapa ya fue enviada o finalizada y está bloqueada. Solo podrá editarse si el equipo revisor solicita correcciones.")
     _validate_stage(step_number, payload.data, payload.action)
 
     # Persist only fields belonging to this stage; never accept credential or SSN fields.
