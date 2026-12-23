@@ -60,14 +60,14 @@ def health() -> dict[str, str]:
             "status": "ok",
             "service": "nexus-api",
             "database": "connected",
-            "version": "0.2.0",
+            "version": "0.3.0",
         }
     except Exception:
         return {
             "status": "degraded",
             "service": "nexus-api",
             "database": "connection_error",
-            "version": "0.2.0",
+            "version": "0.3.0",
         }
 
 
