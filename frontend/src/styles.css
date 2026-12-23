@@ -270,3 +270,27 @@ a{color:inherit;text-decoration:none}
 .platform-select-field select option:disabled{color:#77839e}
 .credential-label{font:700 9px 'DM Sans',sans-serif;letter-spacing:.14em;color:#aeb8ff}
 @media(max-width:650px){.registration-generator{align-items:stretch;flex-direction:column}.registration-generator .generator-button{width:100%}}
+
+
+/* Operational dashboard for moderators and superadmins */
+.admin-dashboard{margin:18px 0 20px;padding:17px;border:1px solid rgba(166,180,230,.14);border-radius:10px;background:#0e1830}
+.admin-dashboard-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.admin-dashboard-title h2{font:600 19px 'Space Grotesk',sans-serif;color:#e8edff;margin:6px 0 0}
+.admin-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.admin-metric-card{min-width:0;display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:9px;padding:13px;border:1px solid rgba(166,180,230,.1);border-radius:8px;background:#101b33}
+.metric-icon{grid-row:span 2;width:29px;height:29px;display:grid;place-items:center;border-radius:8px;background:rgba(132,145,255,.12);color:#aeb7ff;font-size:16px}
+.admin-metric-card strong{font:600 21px 'Space Grotesk',sans-serif;color:#f0f3ff;line-height:1.1}
+.admin-metric-card small{font-size:9px;color:#8997b7;line-height:1.35}
+.admin-dashboard-columns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:11px}
+.admin-dashboard-box{min-width:0;padding:12px;border:1px solid rgba(166,180,230,.1);border-radius:8px;background:#101b33}
+.dashboard-alert,.dashboard-activity{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.055)}
+.dashboard-alert:last-child,.dashboard-activity:last-child{border-bottom:0}
+.dashboard-alert>div,.dashboard-activity>div{display:grid;gap:4px;min-width:0}
+.dashboard-alert strong,.dashboard-activity strong{font-size:10px;color:#dfe6fa;text-transform:capitalize}
+.dashboard-alert small,.dashboard-activity small{font-size:9px;color:#8290af;overflow-wrap:anywhere}
+.dashboard-activity{justify-content:flex-start}
+.activity-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#929dff;box-shadow:0 0 8px #929dff66}
+.user-progress-track{height:5px;width:100%;max-width:210px;border-radius:99px;background:#202d48;overflow:hidden;margin-top:2px}
+.user-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6578ff,#8d78ef)}
+@media(max-width:900px){.admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard-columns{grid-template-columns:1fr}}
+@media(max-width:650px){.admin-dashboard{padding:12px}.admin-dashboard-title{align-items:flex-start;flex-direction:column}.admin-metric-card{padding:10px}.admin-metric-card strong{font-size:18px}}
