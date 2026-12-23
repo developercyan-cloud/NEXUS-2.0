@@ -197,7 +197,8 @@ export default function App(){
         <section className="stage-modal" role="dialog" aria-modal="true" aria-labelledby="stage-title">
           <header className="stage-modal-header"><div><div className="eyebrow">ETAPA {String(activeStage).padStart(2,"0")} / 10</div><h2 id="stage-title">{currentStage?.title||"Detalle de etapa"}</h2></div><button className="modal-close" onClick={()=>setActiveStage(null)} aria-label="Cerrar">×</button></header>
           {isEditable?<>
-            {(currentRecord?.status==="needs_correction"||currentRecord?.status==="rejected")&&currentRecord.review_reason&&<div className="notice error"><strong>Observaciones del equipo revisor:</strong><br/>{currentRecord.review_reason}</div>}\n            <p className="modal-intro">Completa los datos solicitados. Puedes guardar un borrador y continuar después, o enviar la etapa para revisión.</p>
+            {(currentRecord?.status==="needs_correction"||currentRecord?.status==="rejected")&&currentRecord.review_reason&&<div className="notice error"><strong>Observaciones del equipo revisor:</strong><br/>{currentRecord.review_reason}</div>}
+            <p className="modal-intro">Completa los datos solicitados. Puedes guardar un borrador y continuar después, o enviar la etapa para revisión.</p>
             <form className="stage-form" onSubmit={e=>{e.preventDefault();void saveStage("submit");}}>
               {fields[activeStage].map(field=><label className={field.type==="checkbox"?"checkbox-field":""} key={field.key}>
                 {field.type==="checkbox"?<><input type="checkbox" checked={Boolean(formData[field.key])} onChange={e=>updateValue(field.key,e.target.checked)}/><span>{field.label}</span></>:
