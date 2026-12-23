@@ -241,18 +241,6 @@ def admin_dashboard(
         "needs_correction": sum(1 for app in applications if app.status == "needs_correction"),
         "pending_documents": int(documents_pending),
     }
-    logs = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(8)).all()
-    recent_activity = []
-    for log in logs:
-        actor = db.get(User, log.actor_user_id) if log.actor_user_id else None
-        recent_activity.append({
-            "id": log.id,
-            "action": log.action,
-            "reason": log.reason,
-            "actor": f"{actor.first_name} {actor.last_name}" if actor else "Sistema",
-            "application_id": log.application_id,
-            "created_at": log.created_at.isoformat() if log.created_at else None,
-        })
     alerts = []
     for app in applications:
         if app.status in {"needs_correction", "rejected", "in_review"}:
@@ -265,7 +253,7 @@ def admin_dashboard(
             })
         if len(alerts) >= 8:
             break
-    return {"metrics": counts, "recent_activity": recent_activity, "alerts": alerts, "role": _staff.role}
+    return {"metrics": counts, "alerts": alerts, "role": _staff.role}
 
 
 @router.get("/users")
