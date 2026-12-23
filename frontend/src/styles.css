@@ -241,3 +241,16 @@ a{color:inherit;text-decoration:none}
 .admin-document-review select,.admin-document-review textarea{min-width:0;border:1px solid rgba(167,180,226,.17);border-radius:7px;background:#111d36;color:#e8edff;padding:8px;font:10px 'DM Sans',sans-serif}
 .admin-document-review textarea{resize:vertical}
 @media(max-width:760px){.document-upload-form{grid-template-columns:1fr}.document-upload-form .form-footnote{grid-column:1}.driver-document-row{align-items:flex-start;flex-wrap:wrap}.driver-document-row>div{min-width:calc(100% - 10px)}.driver-document-row .step-status{margin-left:0}.admin-document-review{grid-template-columns:1fr;padding-left:0}.admin-document .document-actions{margin-left:0}}
+
+
+/* Sequential onboarding access and personal information generator */
+.step-card-locked{opacity:.48;cursor:not-allowed;filter:saturate(.55);border-style:dashed}
+.step-card-locked .step-index{background:#172137;color:#697895}
+.step-card-locked .step-copy strong{color:#8b97b2}
+.step-lock{width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(148,163,184,.2);border-radius:8px;color:#8290ad;font-size:17px;flex:0 0 28px}
+.generator-row{grid-column:1/-1;display:flex;align-items:center;padding:0 0 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.generator-button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:45px;padding:0 19px;border:1px solid rgba(167,174,255,.42);border-radius:9px;background:linear-gradient(110deg,#586cff 0%,#7964ed 55%,#9a62e8 100%);color:#fff;font:700 11px 'DM Sans',sans-serif;letter-spacing:.015em;box-shadow:0 8px 24px rgba(91,101,238,.24),inset 0 1px rgba(255,255,255,.2);cursor:pointer;transition:transform .18s,filter .18s,box-shadow .18s}
+.generator-button:hover{filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 11px 28px rgba(91,101,238,.34),inset 0 1px rgba(255,255,255,.22)}
+.generator-button:active{transform:translateY(0)}
+.generator-button:disabled{opacity:.58;cursor:wait;transform:none}
+@media(max-width:650px){.generator-row{grid-column:1}.generator-button{width:100%}}
