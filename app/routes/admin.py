@@ -155,6 +155,20 @@ def decide_step(
     ))
     if step is None:
         raise HTTPException(status_code=404, detail="Etapa no encontrada.")
+    if payload.status == "approved" and step_number in {3, 5}:
+        required_documents = {3: {"driver_license"}, 5: {"vehicle_registration", "auto_insurance"}}[step_number]
+        reviewed_documents = set(db.scalars(select(Document.document_type).where(
+            Document.application_id == application_id,
+            Document.step_number == step_number,
+            Document.is_current.is_(True),
+            Document.review_status == "approved",
+        )).all())
+        missing_reviews = sorted(required_documents - reviewed_documents)
+        if missing_reviews:
+            raise HTTPException(
+                status_code=409,
+                detail={"message": "No se puede aprobar la etapa hasta aprobar sus documentos requeridos.", "documents_pending_review": missing_reviews},
+            )
     previous = step.status
     step.status = payload.status
     if payload.status == "needs_correction":
