@@ -87,6 +87,7 @@ export default function App(){
   const [activeStage,setActiveStage]=useState<number|null>(null);
   const [formData,setFormData]=useState<Record<string,string|boolean>>({});
   const [saving,setSaving]=useState(false);
+  const [generating,setGenerating]=useState(false);
   const [formMessage,setFormMessage]=useState("");
   const [formError,setFormError]=useState("");
   const [authForm,setAuthForm]=useState({first_name:"",last_name:"",email:"",phone:"",password:""});
@@ -152,6 +153,19 @@ export default function App(){
   function updateValue(key:string,value:string|boolean){
     setFormData(current=>({...current,[key]:value}));
   }
+  async function generatePersonalData(){
+    if(!token)return;
+    setGenerating(true);setFormError("");setFormMessage("");
+    try{
+      const result=await request<{data:Record<string,string>;message:string}>("/api/applications/me/test-personal-data",{method:"POST"},token);
+      const normalized:Record<string,string|boolean>={};
+      Object.entries(result.data).forEach(([key,value])=>{normalized[key]=value;});
+      setFormData(normalized);
+      await loadWorkspace(token);
+      setFormMessage("Datos generados y guardados en el expediente.");
+    }catch(err){setFormError(err instanceof Error?err.message:"No se pudieron generar los datos.");}
+    finally{setGenerating(false);}
+  }
 
   if(booting)return <main className="loading-screen"><div className="brand-mark">N</div><p>Preparando tu espacio NEXUS…</p></main>;
 
@@ -201,6 +215,7 @@ export default function App(){
             {(currentRecord?.status==="needs_correction"||currentRecord?.status==="rejected")&&currentRecord.review_reason&&<div className="notice error"><strong>Observaciones del equipo revisor:</strong><br/>{currentRecord.review_reason}</div>}
             <p className="modal-intro">Completa los datos solicitados. Puedes guardar un borrador y continuar después, o enviar la etapa para revisión.</p>
             <form className="stage-form" onSubmit={e=>{e.preventDefault();void saveStage("submit");}}>
+              {activeStage===2&&<div className="generator-row"><button type="button" className="secondary-button" disabled={generating||saving} onClick={()=>void generatePersonalData()}>{generating?"Generando…":"Generar datos"}</button><span>Genera y guarda información ficticia para probar el formulario.</span></div>}
               {fields[activeStage].map(field=><label className={field.type==="checkbox"?"checkbox-field":""} key={field.key}>
                 {field.type==="checkbox"?<><input type="checkbox" checked={Boolean(formData[field.key])} onChange={e=>updateValue(field.key,e.target.checked)}/><span>{field.label}</span></>:
                 <>{field.label}{field.required&&<span className="required-mark"> *</span>}
