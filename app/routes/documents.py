@@ -36,6 +36,8 @@ def _application(db: Session, user_id: int) -> Application:
 
 def _file_type(data: bytes, filename: str) -> tuple[str, str]:
     ext = Path(filename or "").suffix.lower().lstrip(".")
+    if ext == "jpeg":
+        ext = "jpg"
     detected = None
     if data.startswith(b"%PDF-"):
         detected = "pdf"
