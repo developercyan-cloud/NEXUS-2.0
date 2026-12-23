@@ -41,7 +41,7 @@ export default function DocumentManager({token,stepNumber,editable}:Props){
   }catch(e){setError(e instanceof Error?e.message:"Error al consultar documentos.");}
   finally{setLoading(false);}
  },[stepNumber,token]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{setKind(options[stepNumber]?.[0]?.value||"");void load();},[load,stepNumber]);
  async function upload(e:FormEvent){
   e.preventDefault();if(!file||!kind)return;
   if(file.size>8*1024*1024){setError("El tamaño máximo permitido es 8 MB.");return;}
@@ -63,7 +63,7 @@ export default function DocumentManager({token,stepNumber,editable}:Props){
    const response=await fetch("/api/applications/me/documents/"+doc.id+"/file",{headers:{Authorization:"Bearer "+token}});
    if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.detail||"No se pudo abrir el archivo.");}
    const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");
-   a.href=url;a.download=doc.original_filename;a.click();URL.revokeObjectURL(url);
+   a.href=url;a.download=doc.original_filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError(e instanceof Error?e.message:"No se pudo descargar el documento.");}
  }
  const latest=items.filter(d=>d.is_current);
