@@ -1,3 +1,4 @@
+import json
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -9,6 +10,16 @@ from app.models import AccountStep, Application, User
 from app.security import create_access_token, get_current_user, get_db, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
+
+
+def _step_data(raw: str | None) -> dict:
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else {}
+    except (TypeError, json.JSONDecodeError):
+        return {}
 
 STAGES = [
     (1, "account"), (2, "personal"), (3, "license"), (4, "vehicle"),
@@ -151,7 +162,7 @@ def my_application(
                 "number": step.step_number,
                 "key": step.step_key,
                 "status": step.status,
-                "notes": step.notes,
+                "data": _step_data(step.notes),
                 "updated_at": step.updated_at.isoformat() if step.updated_at else None,
             }
             for step in steps
