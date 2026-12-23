@@ -14,6 +14,7 @@ from app.routes.auth import router as auth_router
 from app.routes.workflow import router as workflow_router
 from app.routes.admin import router as admin_router
 from app.routes.documents import router as documents_router, admin_router as admin_documents_router
+from app.routes.telegram import router as telegram_router
 
 
 @asynccontextmanager
@@ -25,6 +26,9 @@ async def lifespan(application: FastAPI):
         # Additive compatibility migration for existing Railway PostgreSQL databases.
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0"))
+            connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_user_id BIGINT"))
+            connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_chat_id BIGINT"))
+            connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_telegram_user_id ON users (telegram_user_id)"))
             connection.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS content_type VARCHAR(120)"))
             connection.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_size INTEGER"))
             connection.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS sha256 VARCHAR(64)"))
@@ -47,6 +51,7 @@ app.include_router(workflow_router)
 app.include_router(admin_router)
 app.include_router(documents_router)
 app.include_router(admin_documents_router)
+app.include_router(telegram_router)
 
 
 origins = [

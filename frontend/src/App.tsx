@@ -2,6 +2,12 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import AdminPanel from "./AdminPanel";
 import DocumentManager from "./DocumentManager";
 
+declare global {
+  interface Window {
+    Telegram?: { WebApp?: { initData: string; ready: () => void; expand: () => void } };
+  }
+}
+
 type User = { id:number; email:string; first_name:string; last_name:string; phone:string|null; role:string; is_active:boolean };
 type StageDefinition = { number:number; key:string; title:string };
 type StepRecord = { id:number; number:number; key:string; status:string; data:Record<string, unknown>; review_reason?:string|null };
@@ -91,6 +97,9 @@ export default function App(){
   const [formMessage,setFormMessage]=useState("");
   const [formError,setFormError]=useState("");
   const [authForm,setAuthForm]=useState({first_name:"",last_name:"",email:"",phone:"",password:"",platform:""});
+  const [telegramLinked,setTelegramLinked]=useState(false);
+  const [telegramLink,setTelegramLink]=useState("");
+  const [telegramLinkLoading,setTelegramLinkLoading]=useState(false);
 
   const loadWorkspace=useCallback(async(accessToken:string)=>{
     const [profile,dossier]=await Promise.all([
@@ -105,12 +114,28 @@ export default function App(){
     request<StageDefinition[]>("/api/workflow/stages").then(setStages).catch(()=>setStages([]));
   },[]);
   useEffect(()=>{
-    if(!token){setBooting(false);return;}
+    if(!token){
+      const webApp=window.Telegram?.WebApp;
+      if(webApp?.initData){
+        webApp.ready(); webApp.expand();
+        request<AuthResponse>("/api/telegram/auth",{method:"POST",body:JSON.stringify({init_data:webApp.initData})})
+          .then(result=>{sessionStorage.setItem(TOKEN_KEY,result.access_token);setUser(result.user);setToken(result.access_token);})
+          .catch(err=>setError(err instanceof Error?err.message:"No fue posible autenticar Telegram."))
+          .finally(()=>setBooting(false));
+        return;
+      }
+      setBooting(false);return;
+    }
     loadWorkspace(token).catch(()=>{
       sessionStorage.removeItem(TOKEN_KEY);setToken("");
       setError("Tu sesión no es válida o ha vencido. Inicia sesión nuevamente.");
     }).finally(()=>setBooting(false));
   },[token,loadWorkspace]);
+
+  useEffect(()=>{
+    if(!token)return;
+    request<{linked:boolean}>("/api/telegram/link/status",{},token).then(result=>setTelegramLinked(result.linked)).catch(()=>setTelegramLinked(false));
+  },[token]);
 
   const completedCount=useMemo(()=>application?.steps.filter(s=>["approved","completed","externally_verified"].includes(s.status)).length||0,[application]);
   const progress=application?.steps.length?Math.round(completedCount/application.steps.length*100):0;
@@ -138,6 +163,13 @@ export default function App(){
       setApplication(dossier);setNotice(mode==="register"?"Tu cuenta y expediente fueron creados correctamente.":"Sesión iniciada correctamente.");
     }catch(err){setError(err instanceof Error?err.message:"Ocurrió un error inesperado.");}
     finally{setLoading(false);}
+  }
+  async function createTelegramLink(){
+    if(!token)return;
+    setTelegramLinkLoading(true);setError("");setTelegramLink("");
+    try{const result=await request<{url:string}>("/api/telegram/link",{method:"POST"},token);setTelegramLink(result.url);}
+    catch(err){setError(err instanceof Error?err.message:"No se pudo generar el enlace de Telegram.");}
+    finally{setTelegramLinkLoading(false);}
   }
   function logout(){
     sessionStorage.removeItem(TOKEN_KEY);setToken("");setUser(null);setApplication(null);
@@ -207,6 +239,7 @@ export default function App(){
         <header className="workspace-top"><div><span className="breadcrumb">NEXUS / CONDUCTOR</span><h1>Mi expediente</h1></div><div className="api-indicator"><i className={apiOnline?"online":"offline"}/>{apiOnline?"Sistema operativo":"Conexión limitada"}</div></header>
         {notice&&<div className="notice success">{notice}</div>}
         <section className="welcome-card"><div><div className="eyebrow">BIENVENIDO A NEXUS</div><h2>Hola, {user.first_name}.</h2><p>Completa las etapas disponibles y guarda tu progreso. Podrás volver a tu expediente cuando lo necesites.</p></div><div className="welcome-orb"><span>N</span></div></section>
+        <section className="telegram-connect-panel"><div><strong>Accede también desde Telegram</strong><p>Vincula tu cuenta para abrir la misma información y expediente desde la Mini App.</p></div>{telegramLinked?<span className="step-status status-completed">Telegram vinculado</span>:<div className="telegram-connect-actions"><button className="generator-button" type="button" disabled={telegramLinkLoading} onClick={()=>void createTelegramLink()}>{telegramLinkLoading?"Generando enlace…":"Vincular Telegram"}</button>{telegramLink&&<a className="secondary-button" href={telegramLink} target="_blank" rel="noreferrer">Abrir bot de Telegram ↗</a>}</div>}</section>
         <section className="stats-row">
           <article className="stat-card"><span>EXPEDIENTE</span><strong>#{application?.application_id??"—"}</strong><small>Identificador NEXUS</small></article>
           <article className="stat-card"><span>ETAPAS APROBADAS</span><strong>{completedCount}<em> / {application?.steps.length??10}</em></strong><small>Revisión interna NEXUS</small></article>

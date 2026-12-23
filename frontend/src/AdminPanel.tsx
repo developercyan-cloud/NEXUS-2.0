@@ -25,6 +25,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
  const [documentDecision,setDocumentDecision]=useState<Record<number,string>>({});const [documentReasons,setDocumentReasons]=useState<Record<number,string>>({});
  const [managedUsers,setManagedUsers]=useState<ManagedUser[]>([]);const [userSearch,setUserSearch]=useState("");const [usersLoading,setUsersLoading]=useState(false);
  const [dashboard,setDashboard]=useState<Dashboard|null>(null);const [dashboardLoading,setDashboardLoading]=useState(true);
+ const [telegramLinked,setTelegramLinked]=useState(false);const [telegramLink,setTelegramLink]=useState("");const [telegramLinkLoading,setTelegramLinkLoading]=useState(false);
  const isSuperadmin=user.role==="superadmin";
  const load=useCallback(async()=>{
   setLoading(true);setError("");
@@ -41,6 +42,13 @@ export default function AdminPanel({token,user,onLogout}:Props){
   finally{setDashboardLoading(false);}
  },[token]);
  useEffect(()=>{void loadDashboard();},[loadDashboard]);
+ useEffect(()=>{void api<{linked:boolean}>("/api/telegram/link/status",token).then(result=>setTelegramLinked(result.linked)).catch(()=>setTelegramLinked(false));},[token]);
+ async function createTelegramLink(){
+  setTelegramLinkLoading(true);setError("");setTelegramLink("");
+  try{const result=await api<{url:string}>("/api/telegram/link",token,{method:"POST"});setTelegramLink(result.url);}
+  catch(e){setError(e instanceof Error?e.message:"No se pudo generar el enlace de Telegram.");}
+  finally{setTelegramLinkLoading(false);}
+ }
  const loadUsers=useCallback(async()=>{
   setUsersLoading(true);
   try{const q=new URLSearchParams();if(userSearch.trim())q.set("search",userSearch.trim());const result=await api<{items:ManagedUser[]}>("/api/admin/users?"+q.toString(),token);setManagedUsers(result.items);}
@@ -103,6 +111,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
   </aside>
   <section className="workspace admin-workspace">
    <header className="workspace-top"><div><span className="breadcrumb">NEXUS / ADMINISTRACIÓN</span><h1>Revisión de expedientes</h1></div><span className="admin-role">{isSuperadmin?"SUPERADMIN":"MODERADOR · SOLO LECTURA"}</span></header>
+   <section className="telegram-connect-panel"><div><strong>Acceso administrativo desde Telegram</strong><p>Vincula esta cuenta para abrir el mismo panel y conservar sus permisos actuales.</p></div>{telegramLinked?<span className="step-status status-completed">Telegram vinculado</span>:<div className="telegram-connect-actions"><button className="generator-button" type="button" disabled={telegramLinkLoading} onClick={()=>void createTelegramLink()}>{telegramLinkLoading?"Generando enlace…":"Vincular Telegram"}</button>{telegramLink&&<a className="secondary-button" href={telegramLink} target="_blank" rel="noreferrer">Abrir bot de Telegram ↗</a>}</div>}</section>
    <div className="admin-intro"><div><div className="eyebrow">CENTRO DE CONTROL</div><h2>Expedientes de conductores</h2><p>Consulta los datos enviados, el estado de cada etapa y el historial de decisiones internas.</p></div><div className="admin-count"><strong>{items.length}</strong><span>EXPEDIENTES</span></div></div>
    <section className="admin-dashboard">
     <div className="admin-dashboard-title"><div><div className="eyebrow">NEXUS · CENTRO DE CONTROL</div><h2>Resumen general</h2><p>Indicadores clave y expedientes que requieren atención.</p></div><button className="secondary-button" onClick={()=>{void loadDashboard();void loadUsers();void load();}}>Actualizar panel</button></div>
