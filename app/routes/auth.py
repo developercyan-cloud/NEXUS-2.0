@@ -106,7 +106,7 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     return {
-        "access_token": create_access_token(user.id),
+        "access_token": create_access_token(user.id, user.token_version),
         "token_type": "bearer",
         "user": user_output(user).model_dump(),
         "application_id": application.id,
