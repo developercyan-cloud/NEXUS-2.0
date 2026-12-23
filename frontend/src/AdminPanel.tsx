@@ -72,16 +72,17 @@ export default function AdminPanel({token,user,onLogout}:Props){
    const response=await fetch("/api/admin/documents/"+doc.id+"/file",{headers:{Authorization:"Bearer "+token}});
    if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.detail||"No se pudo abrir el archivo.");}
    const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");
-   a.href=url;a.download=doc.original_filename;a.click();URL.revokeObjectURL(url);
+   a.href=url;a.download=doc.original_filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError(e instanceof Error?e.message:"No se pudo descargar el documento.");}
  }
  async function saveDocumentReview(doc:DocumentRecord){
+  if(!selected)return;
   const status=documentDecision[doc.id]||"approved";const reason=(documentReasons[doc.id]||"").trim();
   if((status==="rejected"||status==="needs_correction")&&reason.length<5){setError("Indica el motivo de rechazo o corrección del documento.");return;}
   setBusy(true);setError("");setMessage("");
   try{
    await api("/api/admin/documents/"+doc.id+"/review",token,{method:"PATCH",body:JSON.stringify({status,reason})});
-   const fresh=await api<Detail>("/api/admin/applications/"+selected?.application_id,token);setSelected(fresh);setMessage("La revisión documental quedó registrada en auditoría.");
+   const fresh=await api<Detail>("/api/admin/applications/"+selected.application_id,token);setSelected(fresh);setMessage("La revisión documental quedó registrada en auditoría.");
   }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar la revisión documental.");}
   finally{setBusy(false);}
  }
