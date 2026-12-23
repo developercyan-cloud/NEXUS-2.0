@@ -118,6 +118,16 @@ export default function App(){
   function updateAuthField(key:keyof typeof authForm,value:string){
     setAuthForm(current=>({...current,[key]:value}));
   }
+  function generateRegistrationInfo(){
+    const firstNames=["James","Michael","Daniel","Matthew","Andrew","David","Joseph","Christopher","Anthony","Joshua","Emily","Olivia","Sophia","Isabella","Ava","Mia","Charlotte","Amelia","Harper","Evelyn"];
+    const lastNames=["Bennett","Carter","Mitchell","Parker","Collins","Reed","Morgan","Brooks","Hayes","Foster","Richardson","Cooper","Bailey","Ward","Peterson","Gray","Rivera","Price","Kelly","Powell"];
+    const areaCodes=["202","305","312","404","415","480","512","602","702","713","786","813","919","941"];
+    const first=firstNames[Math.floor(Math.random()*firstNames.length)];
+    const last=lastNames[Math.floor(Math.random()*lastNames.length)];
+    const phone=areaCodes[Math.floor(Math.random()*areaCodes.length)]+"-"+String(Math.floor(200+Math.random()*800))+"-"+String(Math.floor(1000+Math.random()*9000));
+    setAuthForm(current=>({...current,first_name:first,last_name:last,phone}));
+    setError("");setNotice("Información de prueba completada. Revisa los datos antes de crear la cuenta.");
+  }
   async function submitAuth(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setError("");setNotice("");setLoading(true);
     try{
@@ -261,10 +271,13 @@ export default function App(){
       <div className="auth-card"><div className="eyebrow">{mode==="login"?"ACCESO A TU CUENTA":"COMIENZA TU PROCESO"}</div><h2>{mode==="login"?"Bienvenido de nuevo":"Crea tu cuenta"}</h2><p className="form-intro">{mode==="login"?"Ingresa tus datos para continuar con tu expediente.":"Registra tus datos para crear tu expediente NEXUS."}</p>
         {error&&<div className="notice error" role="alert">{error}</div>}{notice&&<div className="notice success">{notice}</div>}
         <form onSubmit={submitAuth}>
-          {mode==="register"&&<div className="field-row"><label>Nombre<input required autoComplete="given-name" value={authForm.first_name} onChange={e=>updateAuthField("first_name",e.target.value)} placeholder="Tu nombre" maxLength={100}/></label><label>Apellido<input required autoComplete="family-name" value={authForm.last_name} onChange={e=>updateAuthField("last_name",e.target.value)} placeholder="Tu apellido" maxLength={100}/></label></div>}
-          <label>Correo electrónico<input required type="email" autoComplete="email" value={authForm.email} onChange={e=>updateAuthField("email",e.target.value)} placeholder="nombre@correo.com" maxLength={320}/></label>
+          {mode==="register"&&<>
+            <div className="registration-generator"><div><strong>Datos personales</strong><span>Completa automáticamente nombre, apellido y teléfono.</span></div><button type="button" className="generator-button" onClick={generateRegistrationInfo}>✦ Obtener información</button></div>
+            <div className="field-row"><label>Nombre<input required autoComplete="given-name" value={authForm.first_name} onChange={e=>updateAuthField("first_name",e.target.value)} placeholder="Tu nombre" maxLength={100}/></label><label>Apellido<input required autoComplete="family-name" value={authForm.last_name} onChange={e=>updateAuthField("last_name",e.target.value)} placeholder="Tu apellido" maxLength={100}/></label></div>
+          </>}
+          <label className={mode==="register"?"credential-field":""}>{mode==="register"&&<span className="credential-label">CREDENCIAL DE ACCESO</span>}Correo electrónico<input required type="email" autoComplete="email" value={authForm.email} onChange={e=>updateAuthField("email",e.target.value)} placeholder="nombre@correo.com" maxLength={320}/></label>
           {mode==="register"&&<label>Teléfono <span className="optional">(opcional)</span><input type="tel" autoComplete="tel" value={authForm.phone} onChange={e=>updateAuthField("phone",e.target.value)} placeholder="+1 555 000 0000" maxLength={40}/></label>}
-          <label>Contraseña<input required type="password" autoComplete={mode==="login"?"current-password":"new-password"} minLength={mode==="register"?12:1} maxLength={128} value={authForm.password} onChange={e=>updateAuthField("password",e.target.value)} placeholder={mode==="register"?"Mínimo 12 caracteres":"Tu contraseña"}/></label>
+          <label className={mode==="register"?"credential-field":""}>{mode==="register"&&<span className="credential-label">SEGURIDAD DE LA CUENTA</span>}Contraseña<input required type="password" autoComplete={mode==="login"?"current-password":"new-password"} minLength={mode==="register"?12:1} maxLength={128} value={authForm.password} onChange={e=>updateAuthField("password",e.target.value)} placeholder={mode==="register"?"Mínimo 12 caracteres":"Tu contraseña"}/></label>
           {mode==="register"&&<p className="password-hint">Utiliza al menos 12 caracteres. NEXUS no solicita ni almacena tu contraseña de Uber.</p>}
           <button className="submit-button" type="submit" disabled={loading}>{loading?"Procesando…":mode==="login"?"Iniciar sesión":"Crear cuenta"} <span>↗</span></button>
         </form>
