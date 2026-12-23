@@ -174,7 +174,7 @@ export default function AdminPanel({token,user,onLogout}:Props){
      </>}
     </section>
    </div>
-   <p className="disclaimer">Los estados y decisiones de este panel son internos de NEXUS. No representan una aprobación, verificación ni activación oficial de Uber.</p>
+   <p className="disclaimer">Los estados y decisiones de este panel son internos de cada plataforma. No representan una aprobación, verificación ni activación hasta no completar toda la información.</p>
    <footer className="workspace-footer"><span>NEXUS 2.0</span><span>Acceso administrativo protegido por rol</span></footer>
   </section>
  </main>;
